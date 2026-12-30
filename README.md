@@ -28,7 +28,6 @@ AssetBase ist ein lokales Web-Dashboard zur übersichtlichen Verwaltung und Anal
 
 ### 1. Repository klonen & Abhängigkeiten installieren
 ```bash
-git clone [https://github.com/tamoxkun/assetbase-backend.git](https://github.com/tamoxkun/assetbase-backend.git)
+git clone https://github.com/tamoxkun/assetbase-backend.git
 cd assetbase-backend
-npm init -y
-npm install express cors yahoo-finance2
+npm install
