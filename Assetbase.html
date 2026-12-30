@@ -1,0 +1,1936 @@
+ <!DOCTYPE html>
+<html lang="de" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AssetBase - Net Worth & Asset Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        darkbg: '#0B0F17',
+                        cardbg: '#151C28',
+                        cardborder: '#222D3F',
+                        accent: '#3B82F6',
+                        accenthover: '#2563EB',
+                        gold: '#F59E0B',
+                        crypto: '#8B5CF6',
+                        pokemon: '#EF4444',
+                        stocks: '#10B981',
+                        cash: '#06B6D4'
+                    }
+                }
+            }
+        }
+    </script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.6/purify.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <style>
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #0B0F17; }
+        ::-webkit-scrollbar-thumb { background: #222D3F; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #3B82F6; }
+    </style>
+</head>
+<body class="bg-darkbg text-gray-100 font-sans min-h-screen flex flex-col antialiased selection:bg-accent selection:text-white">
+
+    <header class="border-b border-cardborder bg-cardbg/80 backdrop-blur-md sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="bg-gradient-to-tr from-accent to-indigo-600 p-2.5 rounded-xl shadow-lg shadow-accent/20">
+                    <i class="fa-solid fa-vault text-white text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-xl tracking-tight bg-gradient-to-r from-white via-gray-200 to-gray-400 bg-clip-text text-transparent">AssetBase</h1>
+                    <p class="text-xs text-gray-400">Net Worth & Multi-Asset Tracker</p>
+                </div>
+            </div>
+
+            <div class="flex items-center space-x-3">
+                <div id="backendBadge" class="hidden sm:flex items-center space-x-1.5 text-[11px] bg-darkbg/60 border border-cardborder px-2.5 py-1 rounded-full text-gray-400">
+                    <span id="backendDot" class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span id="backendStatusText">Backend: Verbunden</span>
+                </div>
+
+                <div class="flex items-center space-x-2 text-xs bg-darkbg/60 border border-cardborder px-3 py-1.5 rounded-full text-gray-400">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span id="statusText">Bereit</span>
+                    <span id="lastUpdatedText" class="text-[10px] text-gray-500 hidden sm:inline border-l border-cardborder pl-2"></span>
+                </div>
+
+                <button id="refreshPricesBtn" onclick="manualRefreshPrices()" class="p-2.5 rounded-xl border border-cardborder bg-darkbg/40 hover:bg-cardborder text-gray-300 hover:text-white transition-all duration-200" title="Kurse jetzt manuell aktualisieren">
+                    <i id="refreshIcon" class="fa-solid fa-arrows-rotate"></i>
+                </button>
+
+                <button onclick="openSettingsModal()" class="p-2.5 rounded-xl border border-cardborder bg-darkbg/40 hover:bg-cardborder text-gray-300 hover:text-white transition-all duration-200" title="Einstellungen & Data Backup">
+                    <i class="fa-solid fa-gear"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+
+        <!-- Top Summary Bar / KPIs -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="bg-cardbg border border-cardborder p-5 rounded-2xl relative overflow-hidden group hover:border-accent/50 transition-all">
+                <div class="absolute -right-4 -bottom-4 opacity-5 text-accent text-8xl transition-all group-hover:scale-110">
+                    <i class="fa-solid fa-wallet"></i>
+                </div>
+                <p class="text-xs font-medium text-gray-400 uppercase tracking-wider">Gesamtvermögen (Net Worth)</p>
+                <h2 id="totalNetWorth" class="text-3xl font-extrabold mt-1 text-white">0,00 €</h2>
+            </div>
+
+            <div class="bg-cardbg border border-cardborder p-5 rounded-2xl relative overflow-hidden group hover:border-emerald-500/50 transition-all">
+                <p class="text-xs font-medium text-gray-400 uppercase tracking-wider">Gewinn / Verlust (bekannte Einstiegskurse)</p>
+                <h2 id="totalProfitAbs" class="text-3xl font-extrabold mt-1 text-emerald-400">+0,00 €</h2>
+                <div class="mt-2 flex items-center text-xs text-gray-400 space-x-2">
+                    <span>Investiert (bekannte Einstiegskurse):</span>
+                    <span id="totalInvested" class="font-semibold text-gray-300">0,00 €</span>
+                </div>
+            </div>
+
+            <div class="bg-cardbg border border-cardborder p-5 rounded-2xl relative overflow-hidden group hover:border-indigo-500/50 transition-all">
+                <p class="text-xs font-medium text-gray-400 uppercase tracking-wider">Rendite (Performance)</p>
+                <h2 id="totalProfitPct" class="text-3xl font-extrabold mt-1 text-emerald-400">+0,00 %</h2>
+            </div>
+        </div>
+
+        <div class="flex border-b border-cardborder space-x-2">
+            <button id="tabBtnPortfolio" onclick="switchTab('portfolio')" class="px-5 py-3 font-semibold text-sm border-b-2 border-accent text-accent flex items-center space-x-2 transition-all">
+                <i class="fa-solid fa-layer-group"></i><span>Portfolio & Positionen</span>
+            </button>
+            <button id="tabBtnAnalytics" onclick="switchTab('analytics')" class="px-5 py-3 font-semibold text-sm border-b-2 border-transparent text-gray-400 hover:text-gray-200 flex items-center space-x-2 transition-all">
+                <i class="fa-solid fa-chart-pie"></i><span>Analytics & Insights</span>
+            </button>
+        </div>
+
+        <!-- TAB 1: PORTFOLIO -->
+        <div id="tabPortfolio" class="space-y-6">
+            <div class="bg-cardbg border border-cardborder rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <h3 class="text-sm font-bold text-white"><i class="fa-solid fa-file-pdf text-rose-400 mr-2"></i>Depotbestand aus Broker-PDF übernehmen</h3>
+                    <p class="text-xs text-gray-400 mt-1">PDF wird lokal im Browser gelesen. Erkannte Positionen und Stückzahlen kannst du vor dem Import prüfen.</p>
+                </div>
+                <label class="shrink-0 bg-darkbg hover:bg-cardborder border border-cardborder text-white py-2.5 px-4 rounded-xl text-xs font-semibold flex items-center justify-center space-x-2 cursor-pointer transition-all">
+                    <i class="fa-solid fa-file-arrow-up text-accent"></i><span>Broker-PDF auswählen</span>
+                    <input type="file" id="portfolioPdfInput" accept="application/pdf,.pdf" onchange="handlePortfolioPdf(event)" class="hidden">
+                </label>
+            </div>
+
+            <div class="bg-cardbg border border-cardborder rounded-2xl p-6 shadow-xl space-y-4">
+                <h3 class="text-lg font-bold text-white flex items-center space-x-2">
+                    <i class="fa-solid fa-circle-plus text-accent"></i><span>Neues Asset hinzufügen</span>
+                </h3>
+
+                <form id="addAssetForm" onsubmit="handleAddAsset(event)" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-medium text-gray-400 mb-1.5">Asset-Kategorie</label>
+                        <div class="grid grid-cols-2 md:grid-cols-5 gap-2">
+                            <button type="button" onclick="selectCategory('crypto')" id="catBtn-crypto" class="cat-btn bg-accent/20 border-accent text-white border p-3 rounded-xl flex items-center justify-center space-x-2 text-sm font-semibold transition-all">
+                                <i class="fa-brands fa-bitcoin text-crypto"></i><span>Krypto</span>
+                            </button>
+                            <button type="button" onclick="selectCategory('pokemon')" id="catBtn-pokemon" class="cat-btn bg-darkbg/60 border-cardborder text-gray-400 border p-3 rounded-xl flex items-center justify-center space-x-2 text-sm font-semibold hover:border-gray-500 transition-all">
+                                <i class="fa-solid fa-gamepad text-pokemon"></i><span>Pokémon</span>
+                            </button>
+                            <button type="button" onclick="selectCategory('metals')" id="catBtn-metals" class="cat-btn bg-darkbg/60 border-cardborder text-gray-400 border p-3 rounded-xl flex items-center justify-center space-x-2 text-sm font-semibold hover:border-gray-500 transition-all">
+                                <i class="fa-solid fa-coins text-gold"></i><span>Edelmetalle</span>
+                            </button>
+                            <button type="button" onclick="selectCategory('stocks')" id="catBtn-stocks" class="cat-btn bg-darkbg/60 border-cardborder text-gray-400 border p-3 rounded-xl flex items-center justify-center space-x-2 text-sm font-semibold hover:border-gray-500 transition-all">
+                                <i class="fa-solid fa-chart-line text-stocks"></i><span>Aktien/ETFs</span>
+                            </button>
+                            <button type="button" onclick="selectCategory('cash')" id="catBtn-cash" class="cat-btn bg-darkbg/60 border-cardborder text-gray-400 border p-3 rounded-xl flex items-center justify-center space-x-2 text-sm font-semibold hover:border-gray-500 transition-all">
+                                <i class="fa-solid fa-money-bill-wave text-cash"></i><span>Cash</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="categoryTipContainer"></div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="md:col-span-2 relative">
+                            <label id="searchLabel" class="block text-xs font-medium text-gray-400 mb-1.5">Asset suchen</label>
+                            <div class="relative">
+                                <input type="text" id="assetSearchInput" oninput="handleSearchInput(this.value)" autocomplete="off" placeholder="Suchen..." class="w-full bg-darkbg border border-cardborder rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-accent transition-all pl-10">
+                                <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3 text-gray-500 text-sm"></i>
+                            </div>
+                            <div id="autocompleteResults" class="hidden absolute top-full left-0 right-0 mt-1 bg-cardbg border border-cardborder rounded-xl shadow-2xl z-50 max-h-64 overflow-y-auto divide-y divide-cardborder"></div>
+                        </div>
+
+                        <div>
+                            <label id="qtyLabel" class="block text-xs font-medium text-gray-400 mb-1.5">Menge / Stückzahl</label>
+                            <input type="number" step="any" min="0.000001" id="assetQuantity" required placeholder="0.00" class="w-full bg-darkbg border border-cardborder rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-accent transition-all">
+                        </div>
+                    </div>
+
+                    <div id="priceInputsContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4 bg-darkbg/40 border border-cardborder p-4 rounded-xl">
+                        <div>
+                            <label class="block text-xs font-medium text-gray-300 mb-1">
+                                Kaufpreis pro Stück (€)
+                            </label>
+                            <input type="number" step="any" min="0" id="assetBuyPriceInput" placeholder="0.00" class="w-full bg-darkbg border border-cardborder rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-accent">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-300 mb-1">
+                                Live-Marktkurs (€) <span id="priceInfoText" class="text-[10px] text-accent font-normal pl-1"></span>
+                            </label>
+                            <input type="number" step="any" min="0" id="manualPriceInput" placeholder="0.00" class="w-full bg-darkbg border border-cardborder rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-accent">
+                        </div>
+                    </div>
+
+                    <button type="submit" class="w-full bg-accent hover:bg-accenthover text-white font-semibold py-3 px-4 rounded-xl shadow-lg shadow-accent/20 transition-all duration-200 flex items-center justify-center space-x-2">
+                        <i class="fa-solid fa-plus"></i><span>Position hinzufügen</span>
+                    </button>
+                </form>
+            </div>
+
+            <!-- Table Controls -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-cardbg border border-cardborder p-4 rounded-xl">
+                <div class="flex items-center space-x-1 overflow-x-auto pb-1 sm:pb-0">
+                    <button onclick="filterTable('all')" id="filterBtn-all" class="filter-btn text-xs px-3 py-1.5 rounded-lg bg-accent text-white font-semibold transition-all">Alle</button>
+                    <button onclick="filterTable('crypto')" id="filterBtn-crypto" class="filter-btn text-xs px-3 py-1.5 rounded-lg bg-darkbg text-gray-400 hover:text-white transition-all">Krypto</button>
+                    <button onclick="filterTable('pokemon')" id="filterBtn-pokemon" class="filter-btn text-xs px-3 py-1.5 rounded-lg bg-darkbg text-gray-400 hover:text-white transition-all">Pokémon</button>
+                    <button onclick="filterTable('metals')" id="filterBtn-metals" class="filter-btn text-xs px-3 py-1.5 rounded-lg bg-darkbg text-gray-400 hover:text-white transition-all">Edelmetalle</button>
+                    <button onclick="filterTable('stocks')" id="filterBtn-stocks" class="filter-btn text-xs px-3 py-1.5 rounded-lg bg-darkbg text-gray-400 hover:text-white transition-all">Aktien</button>
+                    <button onclick="filterTable('cash')" id="filterBtn-cash" class="filter-btn text-xs px-3 py-1.5 rounded-lg bg-darkbg text-gray-400 hover:text-white transition-all">Cash</button>
+                </div>
+                <div class="flex items-center space-x-2">
+                    <select id="sortSelect" onchange="renderPortfolioTable()" class="bg-darkbg border border-cardborder text-xs text-gray-300 rounded-lg px-3 py-1.5 focus:outline-none focus:border-accent">
+                        <option value="value-desc">Höchster Wert</option>
+                        <option value="profit-desc">Beste Performance (%)</option>
+                        <option value="profit-asc">Schlechteste Performance (%)</option>
+                        <option value="name-asc">Name (A-Z)</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Portfolio Table -->
+            <div class="bg-cardbg border border-cardborder rounded-2xl overflow-hidden shadow-xl">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-cardborder bg-darkbg/50 text-[11px] font-semibold text-gray-400 uppercase tracking-wider">
+                                <th class="py-3.5 px-4">Asset</th>
+                                <th class="py-3.5 px-4">Kategorie</th>
+                                <th class="py-3.5 px-4">Menge</th>
+                                <th class="py-3.5 px-4">Ø-Einstieg <i class="fa-solid fa-circle-info text-gray-500 ml-1"></i></th>
+                                <th class="py-3.5 px-4">Kurs</th>
+                                <th class="py-3.5 px-4">Gesamtwert (€)</th>
+                                <th class="py-3.5 px-4">Performance</th>
+                                <th class="py-3.5 px-4 text-center">Aktionen</th>
+                            </tr>
+                        </thead>
+                        <tbody id="portfolioTableBody" class="divide-y divide-cardborder text-sm"></tbody>
+                    </table>
+                </div>
+                <div id="emptyState" class="hidden py-12 text-center text-gray-500 space-y-3">
+                    <i class="fa-solid fa-folder-open text-4xl text-gray-600"></i>
+                    <p class="text-sm">Noch keine Positionen eingetragen.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: ANALYTICS -->
+        <div id="tabAnalytics" class="hidden space-y-6">
+            
+            <!-- Einsatz vs Marktwert Chart -->
+            <div class="bg-cardbg border border-cardborder rounded-2xl p-6 shadow-xl space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h3 class="text-lg font-bold text-white">Vermögensentwicklung</h3>
+                    </div>
+                    <div class="flex items-center space-x-1 bg-darkbg p-1 rounded-xl border border-cardborder">
+                        <button onclick="setHistoryRange('1M')" id="timeBtn-1M" class="time-btn px-3 py-1 text-xs font-semibold rounded-lg text-gray-400 hover:text-white transition-all">1M</button>
+                        <button onclick="setHistoryRange('YTD')" id="timeBtn-YTD" class="time-btn px-3 py-1 text-xs font-semibold rounded-lg text-gray-400 hover:text-white transition-all">YTD</button>
+                        <button onclick="setHistoryRange('1Y')" id="timeBtn-1Y" class="time-btn px-3 py-1 text-xs font-semibold rounded-lg text-gray-400 hover:text-white transition-all">1Y</button>
+                        <button onclick="setHistoryRange('ALL')" id="timeBtn-ALL" class="time-btn px-3 py-1 text-xs font-semibold rounded-lg bg-accent text-white transition-all">ALL</button>
+                    </div>
+                </div>
+                <div class="h-80 w-full"><canvas id="historyChart"></canvas></div>
+            </div>
+
+            <!-- Allocation & Heatmap -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div class="bg-cardbg border border-cardborder rounded-2xl p-6 shadow-xl space-y-4 flex flex-col">
+                    <h3 class="text-lg font-bold text-white">Asset-Allokation</h3>
+                    <div class="flex-grow flex items-center justify-center min-h-[250px]">
+                        <canvas id="allocationChart"></canvas>
+                    </div>
+                </div>
+                
+                <div class="lg:col-span-2 bg-cardbg border border-cardborder rounded-2xl p-6 shadow-xl flex flex-col space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <h3 class="text-lg font-bold text-white">Portfolio Heatmap</h3>
+                        <div class="flex items-center space-x-1 bg-darkbg p-1 rounded-lg border border-cardborder">
+                            <button onclick="setHeatmapRange('DAILY')" id="hmBtn-DAILY" class="heatmap-time-btn px-2.5 py-1 text-[11px] font-semibold rounded text-gray-400 hover:text-white transition-all">Daily</button>
+                            <button onclick="setHeatmapRange('MAX')" id="hmBtn-MAX" class="heatmap-time-btn px-2.5 py-1 text-[11px] font-semibold rounded bg-accent text-white transition-all">Max</button>
+                        </div>
+                    </div>
+                    <!-- Treemap Container (Relativ positioniert für absolute Children) -->
+                    <div id="heatmapContainer" class="relative w-full h-[350px] bg-darkbg rounded-xl overflow-hidden border border-cardborder"></div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Toasts & Modals -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col space-y-2 pointer-events-none"></div>
+
+    <div id="customConfirmModal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-cardbg border border-cardborder rounded-2xl max-w-sm w-full p-6 space-y-4 shadow-2xl">
+            <h3 id="confirmModalTitle" class="text-lg font-bold text-white">Bestätigung erforderlich</h3>
+            <p id="confirmModalMessage" class="text-xs text-gray-300">Bist du sicher?</p>
+            <div class="flex items-center justify-end space-x-3 pt-3 border-t border-cardborder">
+                <button id="confirmCancelBtn" class="px-4 py-2 bg-darkbg border border-cardborder text-gray-300 rounded-xl text-xs font-semibold">Abbrechen</button>
+                <button id="confirmOkBtn" class="px-4 py-2 bg-rose-500 hover:bg-rose-600 text-white rounded-xl text-xs font-semibold">Bestätigen</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settingsModal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-cardbg border border-cardborder rounded-2xl max-w-md w-full p-6 space-y-6 shadow-2xl">
+            <div class="flex items-center justify-between border-b border-cardborder pb-4">
+                <h3 class="text-lg font-bold text-white"><i class="fa-solid fa-sliders text-accent mr-2"></i>Einstellungen & Backup</h3>
+                <button onclick="closeSettingsModal()" class="text-gray-400 hover:text-white text-lg"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="space-y-4">
+                <div class="space-y-2">
+                    <button onclick="exportDataJSON()" class="w-full bg-darkbg hover:bg-cardborder border border-cardborder text-white py-2.5 px-4 rounded-xl text-xs font-semibold flex items-center justify-center space-x-2 transition-all">
+                        <i class="fa-solid fa-download text-accent"></i><span>Portfolio exportieren (JSON)</span>
+                    </button>
+                    <label class="w-full bg-darkbg hover:bg-cardborder border border-cardborder text-white py-2.5 px-4 rounded-xl text-xs font-semibold flex items-center justify-center space-x-2 cursor-pointer transition-all">
+                        <i class="fa-solid fa-upload text-emerald-400"></i><span>Portfolio importieren (JSON)</span>
+                        <input type="file" id="importFileInput" accept=".json" onchange="importDataJSON(event)" class="hidden">
+                    </label>
+                </div>
+                <hr class="border-cardborder">
+                <button onclick="resetPortfolioData()" class="w-full bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 py-2.5 px-4 rounded-xl text-xs font-semibold flex items-center justify-center space-x-2 transition-all">
+                    <i class="fa-solid fa-trash-can"></i><span>Portfolio komplett zurücksetzen</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="pdfImportModal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-cardbg border border-cardborder rounded-2xl max-w-5xl w-full max-h-[90vh] p-6 space-y-4 shadow-2xl flex flex-col">
+            <div class="flex items-center justify-between border-b border-cardborder pb-3">
+                <div>
+                    <h3 class="text-lg font-bold text-white">Depotpositionen prüfen</h3>
+                    <p id="pdfImportSummary" class="text-xs text-gray-400 mt-1"></p>
+                </div>
+                <button onclick="closePdfImportModal()" class="text-gray-400 hover:text-white text-lg"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <p class="text-xs text-gray-400">Bitte vergleiche Stückzahl und Börsenticker mit deinem Depotauszug. Importiert wird erst, wenn ein gültiger Livekurs gefunden wurde. Fehlt der Einstiegskurs im PDF, wird der aktuelle Livekurs als Einstieg übernommen.</p>
+            <div class="overflow-auto flex-1 border border-cardborder rounded-xl">
+                <table class="w-full text-left text-xs">
+                    <thead class="sticky top-0 bg-darkbg text-gray-400 uppercase">
+                        <tr><th class="p-3">Position / WKN / ISIN</th><th class="p-3">Anteile</th><th class="p-3">Börsenticker / Kurs</th><th class="p-3">Einstiegskurs (€)</th></tr>
+                    </thead>
+                    <tbody id="pdfImportRows" class="divide-y divide-cardborder"></tbody>
+                </table>
+            </div>
+            <div class="flex justify-end gap-3 pt-2">
+                <button onclick="closePdfImportModal()" class="px-4 py-2 bg-darkbg text-gray-300 border border-cardborder rounded-xl text-xs font-semibold">Abbrechen</button>
+                <button onclick="confirmPdfImport()" class="px-4 py-2 bg-accent hover:bg-accenthover text-white rounded-xl text-xs font-semibold"><i class="fa-solid fa-check mr-1"></i>Positionen übernehmen</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Modal -->
+    <div id="editPriceModal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-cardbg border border-cardborder rounded-2xl max-w-sm w-full p-6 space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between border-b border-cardborder pb-3">
+                <h3 class="text-lg font-bold text-white">Position bearbeiten</h3>
+                <button onclick="closeEditModal()" class="text-gray-400 hover:text-white text-lg"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <p id="editAssetName" class="text-xs text-accent font-semibold">Asset Name</p>
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs text-gray-400 mb-1">Ø-Einstiegskurs (€) (optional)</label>
+                    <input type="number" step="any" min="0" id="editBuyPriceInput" class="w-full bg-darkbg border border-cardborder rounded-xl px-4 py-2 text-sm text-white focus:outline-none focus:border-accent">
+                </div>
+                <div>
+                    <label class="block text-xs text-gray-400 mb-1">Menge / Stückzahl</label>
+                    <input type="number" step="any" min="0" id="editQuantityInput" class="w-full bg-darkbg border border-cardborder rounded-xl px-4 py-2 text-sm text-white focus:outline-none focus:border-accent">
+                </div>
+                <div>
+                    <label class="block text-xs text-gray-400 mb-1">Aktueller Kurs (€)</label>
+                    <input type="number" step="any" min="0" id="editCurrentPriceInput" class="w-full bg-darkbg border border-cardborder rounded-xl px-4 py-2 text-sm text-white focus:outline-none focus:border-accent">
+                </div>
+            </div>
+            <div class="flex items-center space-x-2 pt-2">
+                <button onclick="closeEditModal()" class="w-1/2 bg-darkbg text-gray-300 border border-cardborder py-2 rounded-xl text-xs font-semibold hover:bg-cardborder transition-all">Abbrechen</button>
+                <button onclick="saveEditedPrice()" class="w-1/2 bg-accent hover:bg-accenthover text-white py-2 rounded-xl text-xs font-semibold shadow-lg shadow-accent/20 transition-all">Speichern</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript Logic -->
+    <script>
+        let portfolio = [];
+        let historyData = [];
+        let metalUnit = 'g';
+        let activeCategory = 'crypto';
+        let selectedSearchResult = null;
+        let isSelectingResult = false;
+        let currentFilter = 'all';
+        let editingAssetId = null;
+        let autoRefreshInterval = null;
+        let allocationChartInstance = null;
+        let historyChartInstance = null;
+        let activeTimeRange = 'ALL';
+
+        let searchDebounceTimeout = null;
+        let currentSearchRequestId = 0;
+        let activeSearchAbortController = null;
+        let pendingPdfPositions = [];
+        const stockQuoteSymbolCache = new Map();
+        const stockSearchResultsCache = new Map();
+
+        const METAL_RATES_EUR_G = { 'gold': 111.60, 'silver': 1.15, 'platinum': 31.50, 'palladium': 33.20 };
+        const OZ_TO_GRAM = 31.1034768;
+
+        function sanitize(input) {
+            if (input === null || input === undefined) return '';
+            return DOMPurify.sanitize(String(input));
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            if (!container) return;
+            const toast = document.createElement('div');
+            const bgClass = type === 'error' ? 'bg-rose-600' : type === 'success' ? 'bg-emerald-600' : 'bg-accent';
+            toast.className = `${bgClass} text-white text-xs font-semibold px-4 py-3 rounded-xl shadow-xl flex items-center space-x-2 transition-all duration-300 opacity-0 transform translate-y-2 pointer-events-auto mt-2`;
+            const icon = type === 'error' ? 'fa-circle-exclamation' : type === 'success' ? 'fa-circle-check' : 'fa-circle-info';
+            toast.innerHTML = `<i class="fa-solid ${icon}"></i><span>${sanitize(message)}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => toast.classList.remove('opacity-0', 'translate-y-2'), 10);
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        function showConfirm(title, message, onConfirm) {
+            const modal = document.getElementById('customConfirmModal');
+            document.getElementById('confirmModalTitle').innerText = title;
+            document.getElementById('confirmModalMessage').innerText = message;
+            const okBtn = document.getElementById('confirmOkBtn');
+            const cancelBtn = document.getElementById('confirmCancelBtn');
+            const cleanup = () => { modal.classList.add('hidden'); okBtn.onclick = null; cancelBtn.onclick = null; };
+            cancelBtn.onclick = cleanup;
+            okBtn.onclick = () => { cleanup(); onConfirm(); };
+            modal.classList.remove('hidden');
+        }
+
+        function formatEUR(val) {
+            if (isNaN(val)) return '0,00 €';
+            return val.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
+        }
+
+        function getCategoryBadgeStyle(cat) {
+            if (cat === 'crypto') return 'bg-crypto/20 text-crypto border border-crypto/30';
+            if (cat === 'pokemon') return 'bg-pokemon/20 text-pokemon border border-pokemon/30';
+            if (cat === 'metals') return 'bg-gold/20 text-gold border border-gold/30';
+            if (cat === 'cash') return 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/30';
+            return 'bg-stocks/20 text-stocks border border-stocks/30';
+        }
+
+        window.onload = async function() { await init(); };
+
+        async function init() {
+            loadFromLocalStorage();
+            selectCategory('crypto');
+            await Promise.all([updateAllPricesAndRender(), checkBackendConnection()]);
+            startAutoRefresh();
+        }
+
+        async function checkBackendConnection() {
+            const dot = document.getElementById('backendDot');
+            const status = document.getElementById('backendStatusText');
+            try {
+                const response = await fetch('http://localhost:3000/api/health', { cache: 'no-store' });
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+                status.innerText = 'Backend: Verbunden';
+            } catch (error) {
+                console.warn('Backend unter localhost:3000 nicht erreichbar:', error.message);
+                dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+                status.innerText = 'Backend: Nicht erreichbar';
+            }
+        }
+
+        function startAutoRefresh() {
+            if (autoRefreshInterval) clearInterval(autoRefreshInterval);
+            autoRefreshInterval = setInterval(() => { updateAllPricesAndRender(); }, 5 * 60 * 1000);
+        }
+
+        async function manualRefreshPrices() {
+            const icon = document.getElementById('refreshIcon');
+            if (icon) icon.classList.add('fa-spin');
+            await updateAllPricesAndRender();
+            if (icon) icon.classList.remove('fa-spin');
+            showToast("Marktkurse erfolgreich aktualisiert", "success");
+        }
+
+        function loadFromLocalStorage() {
+            const savedPortfolio = localStorage.getItem('assetbase_portfolio');
+            if (savedPortfolio) { try { portfolio = JSON.parse(savedPortfolio); } catch(e) { portfolio = []; } }
+            const savedHistory = localStorage.getItem('assetbase_history');
+            if (savedHistory) { try { historyData = JSON.parse(savedHistory); } catch(e) { historyData = []; } }
+        }
+
+        function saveToLocalStorage() {
+            localStorage.setItem('assetbase_portfolio', JSON.stringify(portfolio));
+            recordDailyHistory();
+            localStorage.setItem('assetbase_history', JSON.stringify(historyData));
+        }
+
+        function recordDailyHistory() {
+            const today = new Date().toISOString().split('T')[0];
+            
+            let invested = 0;
+            let value = 0;
+
+            portfolio.forEach(item => {
+                const val = item.quantity * item.currentPrice;
+                value += val; // Cash fließt in den Gesamtwert ein
+                
+                if (item.category !== 'cash' && Number.isFinite(item.buyPrice)) {
+                    invested += (item.quantity * item.buyPrice); // Nur bekannte Einstiegskurse zählen als Investition
+                }
+            });
+
+            const existingIndex = historyData.findIndex(h => h.date === today);
+            if (existingIndex >= 0) {
+                historyData[existingIndex] = { date: today, invested: Math.round(invested * 100) / 100, value: Math.round(value * 100) / 100 };
+            } else {
+                historyData.push({ date: today, invested: Math.round(invested * 100) / 100, value: Math.round(value * 100) / 100 });
+            }
+            if (historyData.length > 365) historyData = historyData.slice(-365);
+        }
+
+        async function updateAllPricesAndRender() {
+            document.getElementById('statusText').innerText = "Kurse aktualisieren...";
+            
+            const cryptoItems = portfolio.filter(p => p.category === 'crypto');
+            if (cryptoItems.length > 0) {
+                const uniqueIds = [...new Set(cryptoItems.map(c => c.id.toLowerCase()))].join(',');
+                try {
+                    const res = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(uniqueIds)}&vs_currencies=eur&include_24hr_change=true`);
+                    if (res.ok) {
+                        const data = await res.json();
+                        portfolio.forEach((item, idx) => {
+                            if (item.category === 'crypto' && data[item.id.toLowerCase()]) {
+                                if (data[item.id.toLowerCase()].eur !== undefined) portfolio[idx].currentPrice = data[item.id.toLowerCase()].eur;
+                                portfolio[idx].change24h = data[item.id.toLowerCase()].eur_24h_change ?? 0;
+                            }
+                        });
+                    }
+                } catch(e) {}
+            }
+
+            for (let i = 0; i < portfolio.length; i++) {
+                const item = portfolio[i];
+                try {
+                    if (item.category === 'pokemon') {
+                        const res = await fetch(`https://api.pokemontcg.io/v2/cards/${encodeURIComponent(item.id)}`);
+                        if (res.ok) {
+                            const data = await res.json();
+                            if (data?.data?.cardmarket?.prices?.averageSellPrice) portfolio[i].currentPrice = data.data.cardmarket.prices.averageSellPrice;
+                        }
+                        portfolio[i].change24h = 0;
+                    } else if (item.category === 'metals') {
+                        const metalData = await getMetalPriceDataEUR(item.id, item.unit || metalUnit);
+                        portfolio[i].currentPrice = metalData.price;
+                        portfolio[i].change24h = metalData.change24h;
+                    } else if (item.category === 'stocks') {
+                        let quoteSymbol = item.quoteSymbol;
+                        if (!quoteSymbol) {
+                            const hasStoredIdentifier = (item.identifier && item.identifier.toUpperCase() === item.id.toUpperCase()) ||
+                                item.id.toUpperCase().startsWith('NAME_');
+                            quoteSymbol = hasStoredIdentifier || isStockIdentifier(item.id)
+                                ? await resolveStockQuoteSymbol(item.name, item.identifier || item.id)
+                                : item.id;
+                            if (quoteSymbol) portfolio[i].quoteSymbol = quoteSymbol;
+                        }
+                        if (quoteSymbol) {
+                            const stockData = await fetchStockQuoteDataEUR(quoteSymbol);
+                            if (stockData.price > 0) {
+                                portfolio[i].currentPrice = stockData.price;
+                                portfolio[i].change24h = stockData.change24h;
+                            }
+                        }
+                    } else if (item.category === 'cash') {
+                        portfolio[i].currentPrice = 1; 
+                        portfolio[i].buyPrice = 1;
+                        portfolio[i].change24h = 0;
+                    }
+                } catch(e) {}
+            }
+
+            const now = new Date();
+            document.getElementById('lastUpdatedText').innerText = `Aktualisiert: ${now.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}`;
+            document.getElementById('statusText').innerText = "Bereit";
+            saveToLocalStorage();
+            renderDashboard();
+        }
+
+        function extractSymbolOrIsin(inputStr) {
+            if (!inputStr) return '';
+            const str = inputStr.trim();
+            const parenMatch = str.match(/\(([^)]+)\)$/);
+            if (parenMatch && parenMatch[1]) return parenMatch[1].trim().toUpperCase();
+            return str.toUpperCase();
+        }
+
+        async function fetchStockQuoteDataEUR(symbolOrIsin) {
+            if (!symbolOrIsin) return { price: 0, change24h: 0 };
+            const query = extractSymbolOrIsin(symbolOrIsin);
+            
+            try {
+                const res = await fetch(`http://localhost:3000/api/quote?symbol=${encodeURIComponent(query)}`);
+                if (res.ok) {
+                    const data = await res.json();
+                    return { price: data.price || 0, change24h: data.change24h || 0 };
+                }
+            } catch(e) {
+                console.error("Backend Fehler:", e);
+            }
+            return { price: 0, change24h: 0 };
+        }
+
+        async function fetchStockQuoteEUR(symbolOrIsin) {
+            const data = await fetchStockQuoteDataEUR(symbolOrIsin);
+            return data.price;
+        }
+
+        function normalizeStockName(name) {
+            return String(name || '')
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .toUpperCase()
+                .replace(/[^A-Z0-9]/g, '');
+        }
+
+        function expandPdfPositionName(name) {
+            return String(name || '')
+                .replace(/^\s*ST\s+/i, '')
+                .replace(/^(?:MUF|MUL|AIS)-/i, '')
+                .replace(/\bSt\.?\s*Str\.?\s*SP\.?\s*MS\.?\s*ACWIM\b/gi, 'SPDR MSCI ACWI IMI')
+                .replace(/\biShsIII\b/gi, 'iShares')
+                .replace(/\biShs\b/gi, 'iShares')
+                .replace(/\bWld\b/gi, 'World')
+                .replace(/\bSm\.?\s*Ca\.?\b/gi, 'Small Cap ')
+                .replace(/\bU[ .]?ETF\b/gi, ' UCITS ETF')
+                .replace(/\bUCI[ .]?ETF\b/gi, ' UCITS ETF')
+                .replace(/\bWisd\.?\s*Iss\.?\s*ICAV\s*-\s*WT\s*Qua\.?\s*Comp\.?\s*ETF\b/gi, 'WisdomTree Quantum Computing UCITS ETF')
+                .replace(/\bEmerg\.?\s*Mkts\b/gi, 'Emerging Markets')
+                .replace(/\bSecuriti\b/gi, 'Securities')
+                .replace(/\bPhysi\b/gi, 'Physical')
+                .replace(/\bUran\.?\b/gi, 'Uranium ')
+                .replace(/\bTech\.?\b/gi, 'Technologies ')
+                .replace(/\bEuroStoxx\b/gi, 'Euro Stoxx 50')
+                .replace(/\bx\s+Lev\b/gi, 'Daily 2x Leveraged')
+                .replace(/[.,;:|()[\]{}\-–—]+/g, ' ')
+                .replace(/\s+/g, ' ')
+                .trim();
+        }
+
+        function getPdfPositionSearchQueries(name) {
+            const expandedName = expandPdfPositionName(name);
+            const searchableName = expandedName
+                .replace(/\b(?:REGISTERED|REG|SHARES?|DL|LTD|LIMITED|INC|CORP|CORPORATION|GMBH|KGAA|CO|AG|CLASS|NAMENS|AKTIEN|INHABER|ANTEILE|ACC|O\.?N|UCITS|UCI|ETFS?|ETC|DE|R|A|B)\b/gi, ' ')
+                .replace(/\s+/g, ' ')
+                .trim();
+            const aliases = [];
+            const nameVariants = [];
+            const normalized = normalizeStockName(expandedName);
+
+            if (normalized.includes('TECDAX')) aliases.push('EXS2');
+            if (normalized.includes('ACWIIMI')) aliases.push('SPYI');
+            if (normalized.includes('VANECK') && normalized.includes('URANIUM')) aliases.push('NUKL');
+            if (normalized.includes('WISDOMTREE') && normalized.includes('METAL') && normalized.includes('PHYSICAL')) {
+                aliases.push('PHPM');
+            }
+            if (normalized.includes('AMUNDICORESTOXX')) nameVariants.push('Amundi Core Stoxx Europe 600');
+
+            const queries = [expandedName, searchableName, ...nameVariants, ...aliases]
+                .filter(Boolean)
+                .filter((query, index, all) => all.findIndex(item => normalizeStockName(item) === normalizeStockName(query)) === index);
+            return { queries, aliases };
+        }
+
+        function stockNameMatchTokens(name) {
+            const expandedName = expandPdfPositionName(name)
+                .replace(/\b(?:REGISTERED|REG|SHARES?|DL|LTD|LIMITED|INC|CORP|CORPORATION|GMBH|KGAA|CO|AG|CLASS|NAMENS|AKTIEN|INHABER|ANTEILE|ACC|O\.?N|UCITS|UCI|ETFS?|ETC|DE|R|A|B)\b/gi, ' ')
+                .replace(/\bURAN\b/gi, 'Uranium')
+                .replace(/\bTECH\b/gi, 'Technologies');
+            return expandedName.toUpperCase().match(/[A-Z0-9]+/g)?.filter(token => token.length > 1) || [];
+        }
+
+        function stockCandidateExchangeRank(candidate) {
+            const symbol = String(candidate.symbol || '').toUpperCase();
+            if (symbol.endsWith('.DE')) return 0;
+            if (symbol.endsWith('.F')) return 1;
+            if (symbol.endsWith('.MU')) return 2;
+            if (symbol.endsWith('.HM')) return 3;
+            if (symbol.endsWith('.DU')) return 4;
+            if (symbol.endsWith('.HA')) return 5;
+            if (symbol.endsWith('.BE')) return 6;
+            if (symbol.endsWith('.SG')) return 7;
+            if (symbol.endsWith('.L')) return 8;
+            if (symbol.endsWith('.PA')) return 9;
+            return 10;
+        }
+
+        function isStockIdentifier(value) {
+            const identifier = String(value || '').toUpperCase();
+            return /^[A-Z]{2}[A-Z0-9]{10}$/.test(identifier) ||
+                (/^[A-Z0-9]{6}$/.test(identifier) && /\d/.test(identifier));
+        }
+
+        async function searchStockCandidates(name) {
+            const normalizedName = normalizeStockName(name);
+            if (!normalizedName) return [];
+            if (stockSearchResultsCache.has(normalizedName)) return stockSearchResultsCache.get(normalizedName);
+
+            const res = await fetch(`http://localhost:3000/api/search?q=${encodeURIComponent(name)}`);
+            if (!res.ok) throw new Error(`Yahoo-Suche fehlgeschlagen (${res.status})`);
+            const results = await res.json();
+            if (results.length) stockSearchResultsCache.set(normalizedName, results);
+            return results;
+        }
+
+        function chooseStockQuoteSymbol(name, results, nameResults = results, preferredResults = []) {
+            const nameTokens = stockNameMatchTokens(name);
+            const candidates = preferredResults.length ? preferredResults : results;
+            const ranked = candidates
+                .filter(candidate => candidate.symbol)
+                .map(candidate => {
+                    const candidateTokens = new Set(stockNameMatchTokens(candidate.name));
+                    const score = nameTokens.length
+                        ? nameTokens.filter(token => candidateTokens.has(token)).length / nameTokens.length
+                        : 0;
+                    return { candidate, score };
+                })
+                .sort((a, b) => b.score - a.score || stockCandidateExchangeRank(a.candidate) - stockCandidateExchangeRank(b.candidate));
+            if (ranked.length && ranked[0].score > 0) return ranked[0].candidate.symbol;
+
+            const fallback = [...nameResults, ...results]
+                .filter(candidate => candidate.symbol)
+                .sort((a, b) => stockCandidateExchangeRank(a) - stockCandidateExchangeRank(b));
+            return fallback[0]?.symbol || '';
+        }
+
+        async function searchPositionStockCandidates(name, identifier = '') {
+            const nameKey = normalizeStockName(name);
+            if (!nameKey) return { results: [], nameResults: [], preferredResults: [] };
+
+            let identifierResults = [];
+            if (/^[A-Z]{2}[A-Z0-9]{10}$/i.test(identifier) && normalizeStockName(identifier) !== nameKey) {
+                try {
+                    identifierResults = await searchStockCandidates(identifier);
+                } catch (error) {
+                    console.warn(`ISIN-Suche für "${identifier}" fehlgeschlagen:`, error.message);
+                }
+            }
+
+            const { queries, aliases } = getPdfPositionSearchQueries(name);
+            const bySymbol = new Map();
+            const preferredBySymbol = new Map();
+            let nameResults = [];
+            for (const query of queries) {
+                try {
+                    const queryResults = await searchStockCandidates(query);
+                    if (!nameResults.length && queryResults.length && !aliases.includes(query)) nameResults = queryResults;
+                    queryResults.forEach(result => {
+                        if (result.symbol && !bySymbol.has(result.symbol)) bySymbol.set(result.symbol, result);
+                        if (aliases.includes(query) && result.symbol && !preferredBySymbol.has(result.symbol)) {
+                            preferredBySymbol.set(result.symbol, result);
+                        }
+                    });
+                } catch (error) {
+                    console.warn(`Yahoo-Suche für "${query}" fehlgeschlagen:`, error.message);
+                }
+            }
+            identifierResults.forEach(result => {
+                if (result.symbol && !bySymbol.has(result.symbol)) bySymbol.set(result.symbol, result);
+            });
+            return {
+                results: [...bySymbol.values()],
+                nameResults,
+                preferredResults: [...preferredBySymbol.values()]
+            };
+        }
+
+        async function resolveStockQuoteSymbol(name, identifier = '') {
+            const nameKey = normalizeStockName(name);
+            if (!nameKey) return '';
+            const cacheKey = `${nameKey}|${normalizeStockName(identifier)}`;
+            if (stockQuoteSymbolCache.has(cacheKey)) return stockQuoteSymbolCache.get(cacheKey);
+
+            try {
+                const candidates = await searchPositionStockCandidates(name, identifier);
+                const symbol = chooseStockQuoteSymbol(name, candidates.results, candidates.nameResults, candidates.preferredResults);
+                if (symbol) stockQuoteSymbolCache.set(cacheKey, symbol);
+                return symbol;
+            } catch (error) {
+                console.error(`Börsenticker für "${name}" konnte nicht aufgelöst werden:`, error);
+                return '';
+            }
+        }
+
+        async function searchStocksMultiSource(query, requestId, signal) {
+            const qTrim = query.trim().toUpperCase();
+            if (!qTrim || qTrim.length < 2) return;
+            if (requestId !== currentSearchRequestId) return;
+            
+            renderAutocompleteStocksResults(query, [], true, requestId);
+
+            try {
+                const res = await fetch(`http://localhost:3000/api/search?q=${encodeURIComponent(qTrim)}`, { signal });
+                if (requestId === currentSearchRequestId) {
+                    if (res.ok) {
+                        const data = await res.json();
+                        const results = data.map(item => ({
+                            symbol: item.symbol,
+                            isin: '',
+                            wkn: '',
+                            name: item.name,
+                            type: item.exchange,
+                            source: 'Backend'
+                        }));
+                        renderAutocompleteStocksResults(query, results, false, requestId);
+                    } else {
+                        renderAutocompleteStocksResults(query, [], false, requestId);
+                    }
+                }
+            } catch(e) {
+                if (requestId === currentSearchRequestId) {
+                    renderAutocompleteStocksResults(query, [], false, requestId);
+                }
+            }
+        }
+
+        async function getMetalPriceDataEUR(metalId, unit = metalUnit) {
+            const key = metalId.toLowerCase();
+            try {
+                const res = await fetch(`http://localhost:3000/api/metal?metal=${encodeURIComponent(key)}&unit=${encodeURIComponent(unit)}`);
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data.price && data.price > 0) {
+                        return { price: data.price, change24h: data.change24h || 0 };
+                    }
+                }
+            } catch (e) {
+                console.error("Backend-Fehler bei Edelmetall-Abfrage, nutze Fallback:", e);
+            }
+
+            // Fallback auf statische Kurse, falls Backend offline ist
+            const baseEUR_g = METAL_RATES_EUR_G[key] || 111.60;
+            const price = unit === 'oz' ? (baseEUR_g * OZ_TO_GRAM) : baseEUR_g;
+            return { price: price, change24h: 0 };
+        }
+
+        async function getMetalPriceEUR(metalId, unit = metalUnit) {
+            const data = await getMetalPriceDataEUR(metalId, unit);
+            return data.price;
+        }
+
+        function switchTab(tabName) {
+            const pTab = document.getElementById('tabPortfolio');
+            const aTab = document.getElementById('tabAnalytics');
+            const pBtn = document.getElementById('tabBtnPortfolio');
+            const aBtn = document.getElementById('tabBtnAnalytics');
+
+            if (tabName === 'portfolio') {
+                pTab.classList.remove('hidden');
+                aTab.classList.add('hidden');
+                pBtn.className = "px-5 py-3 font-semibold text-sm border-b-2 border-accent text-accent flex items-center space-x-2 transition-all";
+                aBtn.className = "px-5 py-3 font-semibold text-sm border-b-2 border-transparent text-gray-400 hover:text-gray-200 flex items-center space-x-2 transition-all";
+            } else {
+                pTab.classList.add('hidden');
+                aTab.classList.remove('hidden');
+                aBtn.className = "px-5 py-3 font-semibold text-sm border-b-2 border-accent text-accent flex items-center space-x-2 transition-all";
+                pBtn.className = "px-5 py-3 font-semibold text-sm border-b-2 border-transparent text-gray-400 hover:text-gray-200 flex items-center space-x-2 transition-all";
+                renderAnalytics();
+            }
+        }
+
+        function selectCategory(cat) {
+            activeCategory = cat;
+            selectedSearchResult = null;
+            isSelectingResult = false;
+            
+            if (activeSearchAbortController) {
+                activeSearchAbortController.abort();
+                activeSearchAbortController = null;
+            }
+            if (searchDebounceTimeout) clearTimeout(searchDebounceTimeout);
+            currentSearchRequestId++;
+
+            document.getElementById('manualPriceInput').value = '';
+            document.getElementById('assetBuyPriceInput').value = '';
+            document.getElementById('assetSearchInput').value = '';
+            document.getElementById('autocompleteResults').classList.add('hidden');
+            document.getElementById('autocompleteResults').innerHTML = '';
+
+            document.querySelectorAll('.cat-btn').forEach(btn => {
+                btn.classList.remove('bg-accent/20', 'border-accent', 'text-white');
+                btn.classList.add('bg-darkbg/60', 'border-cardborder', 'text-gray-400');
+            });
+
+            const activeBtn = document.getElementById(`catBtn-${cat}`);
+            if (activeBtn) {
+                activeBtn.classList.remove('bg-darkbg/60', 'border-cardborder', 'text-gray-400');
+                activeBtn.classList.add('bg-accent/20', 'border-accent', 'text-white');
+            }
+
+            const label = document.getElementById('searchLabel');
+            const tipBox = document.getElementById('categoryTipContainer');
+            const qtyLabel = document.getElementById('qtyLabel');
+            const priceContainer = document.getElementById('priceInputsContainer');
+
+            if (qtyLabel) qtyLabel.innerText = "Menge / Stückzahl";
+            if (priceContainer) priceContainer.classList.remove('hidden');
+
+            if (cat === 'crypto') {
+                if (label) label.innerText = "Kryptowährung suchen";
+                document.getElementById('assetSearchInput').placeholder = "z. B. Bitcoin, BTC, Ethereum...";
+                if (tipBox) tipBox.innerHTML = '';
+            } 
+            else if (cat === 'pokemon') {
+                if (label) label.innerText = "Pokémon-Karte suchen";
+                document.getElementById('assetSearchInput').placeholder = "z. B. Charizard, Pikachu...";
+                if (tipBox) tipBox.innerHTML = `<div class="text-[11px] text-gray-400 p-3 bg-darkbg/40 border border-cardborder rounded-xl">Englische Namen nutzen</div>`;
+            }
+            else if (cat === 'metals') {
+                if (label) label.innerText = "Edelmetall wählen";
+                document.getElementById('assetSearchInput').placeholder = "z. B. Gold, Silber...";
+                if (qtyLabel) qtyLabel.innerText = `Menge in ${metalUnit === 'oz' ? 'Feinunzen (oz)' : 'Gramm (g)'}`;
+                if (tipBox) tipBox.innerHTML = `
+                    <div class="flex items-center space-x-3 bg-darkbg/40 border border-cardborder p-3 rounded-xl">
+                        <span class="text-xs text-gray-400 font-semibold">Einheit:</span>
+                        <div class="flex space-x-1 bg-darkbg p-1 rounded-lg border border-cardborder">
+                            <button type="button" onclick="setMetalUnit('g')" class="px-3 py-1 text-xs font-semibold rounded ${metalUnit === 'g' ? 'bg-accent text-white' : 'text-gray-400'}">Gramm (g)</button>
+                            <button type="button" onclick="setMetalUnit('oz')" class="px-3 py-1 text-xs font-semibold rounded ${metalUnit === 'oz' ? 'bg-accent text-white' : 'text-gray-400'}">Feinunze (oz)</button>
+                        </div>
+                    </div>`;
+            }
+            else if (cat === 'stocks') {
+                if (label) label.innerText = "Aktie / ETF / Fonds suchen (ISIN, Name, Ticker)";
+                document.getElementById('assetSearchInput').placeholder = "z. B. TSLA, IE00B4L5Y983, Apple...";
+                if (tipBox) tipBox.innerHTML = `<div class="text-[11px] text-gray-400 flex items-center space-x-2 bg-darkbg/40 border border-cardborder p-3 rounded-xl"><i class="fa-solid fa-bolt text-accent"></i><span>Live Suche & Preisabfrage über Backend</span></div>`;
+            }
+            else if (cat === 'cash') {
+                if (label) label.innerText = "Bezeichnung für Bargeld / Tagesgeld";
+                document.getElementById('assetSearchInput').placeholder = "z. B. Notgroschen, TR Tagesgeld, Cash...";
+                if (qtyLabel) qtyLabel.innerText = `Gesamtbetrag (€)`;
+                if (tipBox) tipBox.innerHTML = `<div class="text-[11px] text-gray-400 flex items-center space-x-2 bg-darkbg/40 border border-cardborder p-3 rounded-xl"><i class="fa-solid fa-shield-halved text-cyan-400"></i><span>Cash wird nicht in die prozentuale Gesamt-Performance eingerechnet.</span></div>`;
+                if (priceContainer) priceContainer.classList.add('hidden');
+                document.getElementById('assetBuyPriceInput').value = 1;
+                document.getElementById('manualPriceInput').value = 1;
+            }
+        }
+
+        function setMetalUnit(unit) {
+            metalUnit = unit;
+            selectCategory('metals');
+        }
+
+        function handleSearchInput(query) {
+            if (isSelectingResult || activeCategory === 'cash') return;
+            if (searchDebounceTimeout) clearTimeout(searchDebounceTimeout);
+            const resultsBox = document.getElementById('autocompleteResults');
+            
+            if (!query || query.trim().length < 2) {
+                if (activeSearchAbortController) { activeSearchAbortController.abort(); activeSearchAbortController = null; }
+                currentSearchRequestId++;
+                resultsBox.classList.add('hidden');
+                return;
+            }
+            searchDebounceTimeout = setTimeout(() => { executeSearch(query.trim()); }, 300);
+        }
+
+        async function executeSearch(query) {
+            if (activeSearchAbortController) activeSearchAbortController.abort();
+            activeSearchAbortController = new AbortController();
+            const signal = activeSearchAbortController.signal;
+            currentSearchRequestId++;
+            const requestId = currentSearchRequestId;
+
+            if (activeCategory === 'crypto') {
+                renderSearchLoadingState(query, "Suche Krypto...");
+                try {
+                    const res = await fetch(`https://api.coingecko.com/api/v3/search?query=${encodeURIComponent(query)}`, { signal });
+                    if (requestId !== currentSearchRequestId) return;
+                    const data = await res.json();
+                    renderAutocompleteCrypto(data.coins ? data.coins.slice(0, 8) : [], requestId);
+                } catch(e) { renderSearchEmptyState(query); }
+            } 
+            else if (activeCategory === 'pokemon') {
+            renderSearchLoadingState(query, "Suche Pokémon...");
+            try {
+                const safeQuery = query.replace(/[&]/g, ' ').replace(/\s+/g, '*').toLowerCase();
+                // pageSize auf 50 erhöht, damit alle Sets geladen werden!
+                const res = await fetch(`https://api.pokemontcg.io/v2/cards?q=name:*${encodeURIComponent(safeQuery)}*&pageSize=50`, { signal });
+                if (requestId !== currentSearchRequestId) return;
+                const data = await res.json();
+                renderAutocompletePokemon(data.data || [], requestId);
+            } catch(e) { renderSearchEmptyState(query); }
+        }
+            else if (activeCategory === 'metals') {
+                const metals = [
+                    { id: 'gold', name: 'Gold' }, { id: 'silver', name: 'Silber' },
+                    { id: 'platinum', name: 'Platin' }, { id: 'palladium', name: 'Palladium' }
+                ].filter(m => m.name.toLowerCase().includes(query.toLowerCase()));
+                renderAutocompleteMetals(metals, requestId);
+            }
+            else if (activeCategory === 'stocks') {
+                await searchStocksMultiSource(query, requestId, signal);
+            }
+        }
+
+        function renderSearchLoadingState(query, text) {
+            const b = document.getElementById('autocompleteResults');
+            b.innerHTML = `<div class="p-4 text-xs text-gray-400 flex items-center space-x-2"><i class="fa-solid fa-spinner fa-spin text-accent"></i><span>${sanitize(text)}</span></div>`;
+            b.classList.remove('hidden');
+        }
+
+        function renderSearchEmptyState(query) {
+            const b = document.getElementById('autocompleteResults');
+            b.innerHTML = `<div class="p-3 text-gray-400 text-xs italic">Keine Treffer für "${sanitize(query)}".</div>`;
+            b.classList.remove('hidden');
+        }
+
+        function renderAutocompleteCrypto(coins, requestId) {
+            if (requestId !== currentSearchRequestId) return;
+            const b = document.getElementById('autocompleteResults'); b.innerHTML = '';
+            if (!coins.length) { renderSearchEmptyState(document.getElementById('assetSearchInput').value); return; }
+            coins.forEach(c => {
+                const item = document.createElement('div');
+                item.className = 'p-3 hover:bg-cardborder/50 cursor-pointer flex items-center justify-between text-xs';
+                item.onclick = (e) => { e.stopPropagation(); selectSearchResult(c.id, `${c.name} (${c.symbol.toUpperCase()})`, c.thumb, 0, 'crypto'); };
+                item.innerHTML = `<div class="flex items-center space-x-2"><img src="${sanitize(c.thumb)}" class="w-5 h-5 rounded-full" alt=""><span class="font-semibold text-white">${sanitize(c.name)}</span><span class="text-gray-400 text-[10px] uppercase">(${sanitize(c.symbol)})</span></div>`;
+                b.appendChild(item);
+            });
+            b.classList.remove('hidden');
+        }
+
+        function renderAutocompletePokemon(cards, requestId) {
+        if (requestId !== currentSearchRequestId) return;
+        const b = document.getElementById('autocompleteResults'); b.innerHTML = '';
+        if (!cards.length) { renderSearchEmptyState(document.getElementById('assetSearchInput').value); return; }
+        
+        // Limit von 8 auf 50 erhöht!
+        cards.slice(0, 50).forEach(c => {
+            const item = document.createElement('div');
+            const price = c?.cardmarket?.prices?.averageSellPrice || 0;
+            item.className = 'p-3 hover:bg-cardborder/50 cursor-pointer flex items-center justify-between text-xs transition-all';
+            item.onclick = (e) => { e.stopPropagation(); selectSearchResult(c.id, `${c.name}`, c.images?.small, price, 'pokemon'); };
+            
+            // Kartennummer (c.number) zur besseren Identifizierung hinzugefügt
+            item.innerHTML = `
+                <div class="flex items-center space-x-3">
+                    <img src="${sanitize(c.images?.small)}" class="w-6 h-8 object-contain rounded" alt="">
+                    <div>
+                        <span class="font-semibold text-white block">${sanitize(c.name)}</span>
+                        <span class="text-gray-400 text-[10px] uppercase">${sanitize(c.set?.name || 'Unbekanntes Set')} - #${sanitize(c.number || '?')}</span>
+                    </div>
+                </div>
+                <span class="text-emerald-400 font-bold">${price > 0 ? formatEUR(price) : 'k.A.'}</span>
+            `;
+            b.appendChild(item);
+        });
+        b.classList.remove('hidden');
+    }
+
+        function renderAutocompleteMetals(metals, requestId) {
+            if (requestId !== currentSearchRequestId) return;
+            const b = document.getElementById('autocompleteResults'); b.innerHTML = '';
+            if (!metals.length) { renderSearchEmptyState(document.getElementById('assetSearchInput').value); return; }
+            metals.forEach(m => {
+                const item = document.createElement('div');
+                item.className = 'p-3 hover:bg-cardborder/50 cursor-pointer flex items-center justify-between text-xs';
+                item.onclick = async (e) => { e.stopPropagation(); const livePrice = await getMetalPriceEUR(m.id, metalUnit); selectSearchResult(m.id, m.name, '', livePrice, 'metals'); };
+                item.innerHTML = `<span class="font-semibold text-white">${sanitize(m.name)}</span><span class="text-gold font-bold">Edelmetall</span>`;
+                b.appendChild(item);
+            });
+            b.classList.remove('hidden');
+        }
+
+        function renderAutocompleteStocksResults(query, results, isSearchingNetwork, requestId) {
+            if (requestId !== currentSearchRequestId) return;
+            const b = document.getElementById('autocompleteResults'); b.innerHTML = '';
+            const safeQuery = sanitize(query);
+
+            if (results.length === 0 && !isSearchingNetwork) {
+                b.innerHTML = `<div class="p-3 text-gray-400 text-xs italic">Keine automatischen Treffer für "${safeQuery}".</div>`;
+            } else {
+                results.slice(0, 8).forEach(s => {
+                    const item = document.createElement('div');
+                    item.className = 'p-3 hover:bg-cardborder/50 cursor-pointer flex items-center justify-between text-xs transition-all';
+                    item.onclick = (e) => { e.stopPropagation(); selectSearchResult(s.symbol, `${s.name} (${s.symbol})`, '', 0, 'stocks'); };
+                    item.innerHTML = `
+                        <div>
+                            <span class="font-semibold text-white block">${sanitize(s.name)}</span>
+                            <span class="text-gray-400 text-[10px] uppercase">Ticker: ${sanitize(s.symbol)} | Quelle: ${sanitize(s.source || s.type)}</span>
+                        </div>
+                        <span class="text-accent font-medium text-[11px]">Preis prüfen</span>
+                    `;
+                    b.appendChild(item);
+                });
+            }
+
+            if (isSearchingNetwork) {
+                const loadingItem = document.createElement('div');
+                loadingItem.className = 'p-2.5 text-[11px] text-gray-400 bg-darkbg/30 border-t border-cardborder/50 flex items-center justify-center space-x-2 italic';
+                loadingItem.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-accent text-xs"></i><span>Suche läuft über Backend...</span>`;
+                b.appendChild(loadingItem);
+            }
+
+            const manualItem = document.createElement('div');
+            manualItem.className = 'p-3 hover:bg-cardborder/50 cursor-pointer flex items-center justify-between text-xs bg-darkbg/40 border-t border-cardborder text-accent font-semibold';
+            manualItem.onclick = (e) => { e.stopPropagation(); selectSearchResult(query, `"${query}" direkt übernehmen`, '', 0, 'stocks'); };
+            manualItem.innerHTML = `<div class="flex items-center space-x-2"><i class="fa-solid fa-pen-to-square"></i><span>"${safeQuery}" übernehmen</span></div><span class="text-gray-400 font-normal">Preis manuell eingeben</span>`;
+            b.appendChild(manualItem);
+            
+            b.classList.remove('hidden');
+        }
+
+        async function selectSearchResult(id, name, icon, price, cat) {
+            isSelectingResult = true;
+            selectedSearchResult = { id, name, icon, price, cat };
+            if (activeSearchAbortController) { activeSearchAbortController.abort(); activeSearchAbortController = null; }
+            currentSearchRequestId++;
+
+            const searchInput = document.getElementById('assetSearchInput');
+            if (searchInput) searchInput.value = name;
+            document.getElementById('autocompleteResults').classList.add('hidden');
+
+            const priceInput = document.getElementById('manualPriceInput');
+            const buyPriceInput = document.getElementById('assetBuyPriceInput');
+            const priceInfo = document.getElementById('priceInfoText');
+
+            if (cat === 'stocks') {
+                if (priceInfo) priceInfo.innerText = "Lade Live-Börsenkurs via Backend...";
+                document.getElementById('statusText').innerText = "Abfrage...";
+                const livePrice = (price && price > 0) ? price : await fetchStockQuoteEUR(extractSymbolOrIsin(id || name));
+                document.getElementById('statusText').innerText = "Bereit";
+
+                if (livePrice > 0) {
+                    selectedSearchResult.price = livePrice;
+                    if (priceInput) priceInput.value = livePrice.toFixed(2);
+                    if (buyPriceInput && !buyPriceInput.value) buyPriceInput.value = livePrice.toFixed(2);
+                    if (priceInfo) priceInfo.innerText = `Live-Kurs (Backend): ${livePrice.toFixed(2)} €`;
+                } else {
+                    if (priceInput) priceInput.value = '';
+                    if (priceInfo) priceInfo.innerText = "Kurs nicht gefunden - Manuell eingeben";
+                }
+            } else if (price && price > 0) {
+                if (priceInput) priceInput.value = price.toFixed(2);
+                if (buyPriceInput && !buyPriceInput.value) buyPriceInput.value = price.toFixed(2);
+                if (priceInfo) priceInfo.innerText = `Live-Kurs: ${price.toFixed(2)} €`;
+            }
+
+            setTimeout(() => { const qtyElem = document.getElementById('assetQuantity'); if (qtyElem) qtyElem.focus(); isSelectingResult = false; }, 100);
+        }
+
+        async function handleAddAsset(e) {
+            e.preventDefault();
+            const qtyInput = parseFloat(document.getElementById('assetQuantity').value);
+            let manualPrice = parseFloat(document.getElementById('manualPriceInput').value);
+            let buyPriceInputVal = parseFloat(document.getElementById('assetBuyPriceInput').value);
+            const searchVal = document.getElementById('assetSearchInput').value.trim();
+
+            if (!searchVal) { showToast("Bitte Namen oder Asset eingeben.", "error"); return; }
+            if (isNaN(qtyInput) || qtyInput <= 0) { showToast("Bitte gültige Menge eingeben.", "error"); return; }
+
+            let rawId = selectedSearchResult ? selectedSearchResult.id : searchVal;
+            let assetId = extractSymbolOrIsin(rawId);
+            let assetName = selectedSearchResult ? selectedSearchResult.name : searchVal;
+            let assetIcon = selectedSearchResult ? selectedSearchResult.icon : '';
+            let category = activeCategory;
+            let currentPrice = 0;
+            let stockQuoteSymbol = category === 'stocks' && selectedSearchResult ? selectedSearchResult.id : '';
+
+            if (category === 'cash') {
+                currentPrice = 1;
+                manualPrice = 1;
+                buyPriceInputVal = 1;
+                assetId = 'CASH_' + assetName.toUpperCase().replace(/\s+/g, '_');
+            } else {
+                if (!isNaN(manualPrice) && manualPrice > 0) {
+                    currentPrice = manualPrice;
+                } else if (selectedSearchResult && selectedSearchResult.price > 0) {
+                    currentPrice = selectedSearchResult.price;
+                }
+
+                if (currentPrice <= 0) {
+                    document.getElementById('statusText').innerText = "Kurs-Abfrage...";
+                    if (category === 'stocks') {
+                        if (!stockQuoteSymbol) {
+                            const isCode = /^[A-Z]{2}[A-Z0-9]{10}$/.test(assetId) ||
+                                (/^[A-Z0-9]{6}$/.test(assetId) && /\d/.test(assetId));
+                            stockQuoteSymbol = isCode ? await resolveStockQuoteSymbol(assetName, assetId) : assetId;
+                        }
+                        if (stockQuoteSymbol) currentPrice = await fetchStockQuoteEUR(stockQuoteSymbol);
+                    } else if (category === 'crypto' && selectedSearchResult) {
+                        try {
+                            const res = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(assetId.toLowerCase())}&vs_currencies=eur`);
+                            const data = await res.json();
+                            if (data[assetId.toLowerCase()]?.eur) currentPrice = data[assetId.toLowerCase()].eur;
+                        } catch(err) {}
+                    } else if (category === 'metals') {
+                        currentPrice = await getMetalPriceEUR(assetId, metalUnit);
+                    }
+                    document.getElementById('statusText').innerText = "Bereit";
+                }
+            }
+
+            if (currentPrice <= 0) {
+                showToast("Live-Kurs konnte nicht abgerufen werden. Bitte manuell eingeben.", "error");
+                document.getElementById('manualPriceInput').focus();
+                return;
+            }
+
+            let actualBuyPrice = (!isNaN(buyPriceInputVal) && buyPriceInputVal >= 0) ? buyPriceInputVal : currentPrice;
+            const existingIndex = portfolio.findIndex(item => item.id.toUpperCase() === assetId.toUpperCase() && item.category === category);
+
+            if (existingIndex >= 0) {
+                const existing = portfolio[existingIndex];
+                const totalQty = existing.quantity + qtyInput;
+                portfolio[existingIndex].quantity = totalQty;
+                portfolio[existingIndex].buyPrice = Number.isFinite(existing.buyPrice) && Number.isFinite(actualBuyPrice)
+                    ? ((existing.quantity * existing.buyPrice) + (qtyInput * actualBuyPrice)) / totalQty
+                    : null;
+                portfolio[existingIndex].currentPrice = currentPrice;
+                if (stockQuoteSymbol) portfolio[existingIndex].quoteSymbol = stockQuoteSymbol;
+                showToast(`Position "${assetName}" aktualisiert`, "success");
+            } else {
+                portfolio.push({
+                    id: assetId, name: assetName, category: category, icon: assetIcon,
+                    quantity: qtyInput, unit: (category === 'metals' ? metalUnit : (category === 'cash' ? '€' : 'stk')),
+                    buyPrice: actualBuyPrice, currentPrice: currentPrice,
+                    ...(stockQuoteSymbol ? { quoteSymbol: stockQuoteSymbol } : {})
+                });
+                showToast(`Position "${assetName}" hinzugefügt`, "success");
+            }
+
+            document.getElementById('addAssetForm').reset();
+            if(category !== 'cash') {
+                document.getElementById('manualPriceInput').value = '';
+                document.getElementById('assetBuyPriceInput').value = '';
+            } else {
+                document.getElementById('manualPriceInput').value = 1;
+                document.getElementById('assetBuyPriceInput').value = 1;
+            }
+            selectedSearchResult = null;
+            isSelectingResult = false;
+            saveToLocalStorage();
+            updateAllPricesAndRender();
+        }
+
+        function renderDashboard() {
+            let totalVal = 0, performanceInvested = 0, totalProfitAbs = 0;
+            
+            portfolio.forEach(item => { 
+                const val = item.quantity * item.currentPrice;
+                
+                totalVal += val; // Cash gehört zum Gesamtvermögen
+                
+                // Cash von der prozentualen Performance & Absolut-Gewinn ausschließen
+                if (item.category !== 'cash' && Number.isFinite(item.buyPrice)) {
+                    const inv = item.quantity * item.buyPrice;
+                    performanceInvested += inv;
+                    totalProfitAbs += (val - inv);
+                }
+            });
+            
+            const profitPct = performanceInvested > 0 ? (totalProfitAbs / performanceInvested) * 100 : 0;
+
+            document.getElementById('totalNetWorth').innerText = formatEUR(totalVal);
+            document.getElementById('totalInvested').innerText = formatEUR(performanceInvested);
+
+            const pAbs = document.getElementById('totalProfitAbs');
+            if (pAbs) {
+                pAbs.innerText = performanceInvested > 0 ? `${totalProfitAbs >= 0 ? '+' : ''}${formatEUR(totalProfitAbs)}` : '–';
+                pAbs.className = `text-3xl font-extrabold mt-1 ${performanceInvested > 0 ? (totalProfitAbs >= 0 ? 'text-emerald-400' : 'text-rose-400') : 'text-gray-400'}`;
+            }
+            const pPct = document.getElementById('totalProfitPct');
+            if (pPct) {
+                pPct.innerText = performanceInvested > 0 ? `${profitPct >= 0 ? '+' : ''}${profitPct.toFixed(2)} %` : '–';
+                pPct.className = `text-3xl font-extrabold mt-1 ${performanceInvested > 0 ? (profitPct >= 0 ? 'text-emerald-400' : 'text-rose-400') : 'text-gray-400'}`;
+            }
+
+            renderPortfolioTable();
+            if (!document.getElementById('tabAnalytics').classList.contains('hidden')) renderAnalytics();
+        }
+
+        function filterTable(cat) {
+            currentFilter = cat;
+            document.querySelectorAll('.filter-btn').forEach(btn => { btn.className = "filter-btn text-xs px-3 py-1.5 rounded-lg bg-darkbg text-gray-400 hover:text-white transition-all"; });
+            const btn = document.getElementById(`filterBtn-${cat}`);
+            if (btn) btn.className = "filter-btn text-xs px-3 py-1.5 rounded-lg bg-accent text-white font-semibold transition-all";
+            renderPortfolioTable();
+        }
+
+        function renderPortfolioTable() {
+            const tbody = document.getElementById('portfolioTableBody');
+            const emptyState = document.getElementById('emptyState');
+            if (!tbody) return;
+
+            let filtered = portfolio.filter(item => currentFilter === 'all' || item.category === currentFilter);
+            const sortVal = document.getElementById('sortSelect')?.value || 'value-desc';
+            
+            filtered.sort((a, b) => {
+                const valA = a.quantity * a.currentPrice, valB = b.quantity * b.currentPrice;
+                const pctA = (a.category !== 'cash' && a.buyPrice > 0) ? ((a.currentPrice - a.buyPrice) / a.buyPrice) * 100 : 0;
+                const pctB = (b.category !== 'cash' && b.buyPrice > 0) ? ((b.currentPrice - b.buyPrice) / b.buyPrice) * 100 : 0;
+                if (sortVal === 'value-desc') return valB - valA;
+                if (sortVal === 'profit-desc') return pctB - pctA;
+                if (sortVal === 'profit-asc') return pctA - pctB;
+                if (sortVal === 'name-asc') return a.name.localeCompare(b.name);
+                return 0;
+            });
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+            emptyState.classList.add('hidden');
+
+            tbody.innerHTML = filtered.map(item => {
+                const totalVal = item.quantity * item.currentPrice;
+                const isCash = item.category === 'cash';
+                const hasBuyPrice = Number.isFinite(item.buyPrice) && item.buyPrice > 0;
+                const profitPct = (!isCash && hasBuyPrice) ? ((item.currentPrice - item.buyPrice) / item.buyPrice) * 100 : 0;
+                const badgeStyle = getCategoryBadgeStyle(item.category);
+                
+                const safeName = sanitize(item.name);
+                const safeId = sanitize(item.id);
+                const safeIdentifier = sanitize(item.identifier || (item.id.startsWith('NAME_') ? '' : item.id));
+                const safeIcon = sanitize(item.icon);
+                const safeCat = sanitize(item.category);
+                const safeUnit = sanitize(item.unit || 'stk');
+
+                const iconHTML = safeIcon 
+                    ? `<img src="${safeIcon}" class="w-7 h-7 rounded-full bg-cardbg p-0.5 border border-cardborder" alt="">` 
+                    : (isCash ? `<div class="w-7 h-7 rounded-full bg-cyan-500/20 flex items-center justify-center text-xs text-cyan-400 font-bold"><i class="fa-solid fa-euro-sign"></i></div>` 
+                              : `<div class="w-7 h-7 rounded-full bg-cardborder flex items-center justify-center text-xs text-gray-300 font-bold"><i class="fa-solid fa-cube"></i></div>`);
+
+                return `
+                    <tr class="hover:bg-darkbg/40 transition-all">
+                        <td class="py-3.5 px-4 font-semibold text-white flex items-center space-x-3">
+                            ${iconHTML}
+                            <div>
+                                <span>${safeName}</span>
+                                ${!isCash && safeIdentifier ? `<p class="text-[10px] text-gray-500 font-normal uppercase">${safeIdentifier}</p>` : ''}
+                            </div>
+                        </td>
+                        <td class="py-3.5 px-4"><span class="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full ${badgeStyle}">${safeCat}</span></td>
+                        <td class="py-3.5 px-4 font-medium text-gray-200">${item.quantity.toLocaleString('de-DE', { maximumFractionDigits: 6 })} ${safeUnit}</td>
+                        <td class="py-3.5 px-4 text-gray-300 font-medium">${isCash ? '-' : (hasBuyPrice ? formatEUR(item.buyPrice) : '<span class="text-gray-500">Nicht angegeben</span>')}</td>
+                        <td class="py-3.5 px-4 font-bold text-white">${isCash ? '-' : formatEUR(item.currentPrice)}</td>
+                        <td class="py-3.5 px-4 font-extrabold text-white">${formatEUR(totalVal)}</td>
+                        <td class="py-3.5 px-4 font-bold ${isCash || !hasBuyPrice ? 'text-gray-500' : (profitPct >= 0 ? 'text-emerald-400' : 'text-rose-400')}">${isCash ? '-' : (hasBuyPrice ? (profitPct >= 0 ? '+' : '') + profitPct.toFixed(2) + ' %' : '–')}</td>
+                        <td class="py-3.5 px-4 text-center">
+                            <div class="flex items-center justify-center space-x-2">
+                                <button onclick="openEditModal('${safeId}', '${safeCat}')" class="p-1.5 text-gray-400 hover:text-accent"><i class="fa-solid fa-pen"></i></button>
+                                <button onclick="deleteAsset('${safeId}', '${safeCat}')" class="p-1.5 text-gray-400 hover:text-rose-400"><i class="fa-solid fa-trash"></i></button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function openEditModal(id, category) {
+            const item = portfolio.find(p => p.id === id && p.category === category);
+            if (!item) return;
+            editingAssetId = { id, category };
+            document.getElementById('editAssetName').innerText = `${item.name} ${category !== 'cash' ? '('+item.id+')' : ''}`;
+            
+            const bpInput = document.getElementById('editBuyPriceInput');
+            const cpInput = document.getElementById('editCurrentPriceInput');
+            
+            if (category === 'cash') {
+                bpInput.value = '1.00'; cpInput.value = '1.00';
+                bpInput.disabled = true; cpInput.disabled = true;
+                bpInput.classList.add('opacity-50'); cpInput.classList.add('opacity-50');
+            } else {
+                bpInput.value = Number.isFinite(item.buyPrice) ? item.buyPrice : '';
+                bpInput.placeholder = 'Nicht angegeben';
+                cpInput.value = item.currentPrice ? item.currentPrice.toFixed(2) : '0.00';
+                bpInput.disabled = false; cpInput.disabled = false;
+                bpInput.classList.remove('opacity-50'); cpInput.classList.remove('opacity-50');
+            }
+            
+            document.getElementById('editQuantityInput').value = item.quantity;
+            document.getElementById('editPriceModal').classList.remove('hidden');
+        }
+
+        function closeEditModal() { document.getElementById('editPriceModal').classList.add('hidden'); editingAssetId = null; }
+
+        function saveEditedPrice() {
+            if (!editingAssetId) return;
+            const bP = parseFloat(document.getElementById('editBuyPriceInput').value);
+            const q = parseFloat(document.getElementById('editQuantityInput').value);
+            const cP = parseFloat(document.getElementById('editCurrentPriceInput').value);
+            const index = portfolio.findIndex(p => p.id === editingAssetId.id && p.category === editingAssetId.category);
+            
+            if (index >= 0) {
+                if (editingAssetId.category !== 'cash') {
+                    portfolio[index].buyPrice = document.getElementById('editBuyPriceInput').value === '' ? null : (Number.isFinite(bP) && bP >= 0 ? bP : portfolio[index].buyPrice);
+                    if (!isNaN(cP) && cP >= 0) portfolio[index].currentPrice = cP;
+                }
+                if (!isNaN(q) && q >= 0) portfolio[index].quantity = q;
+                saveToLocalStorage(); renderDashboard(); showToast("Position aktualisiert", "success");
+            }
+            closeEditModal();
+        }
+
+        function deleteAsset(id, category) {
+            const item = portfolio.find(p => p.id === id && p.category === category);
+            showConfirm("Position löschen", `Möchtest du "${item?.name || id}" wirklich entfernen?`, () => {
+                portfolio = portfolio.filter(p => !(p.id === id && p.category === category));
+                saveToLocalStorage(); renderDashboard(); showToast("Position gelöscht", "info");
+            });
+        }
+
+        function openSettingsModal() { document.getElementById('settingsModal').classList.remove('hidden'); }
+        function closeSettingsModal() { document.getElementById('settingsModal').classList.add('hidden'); }
+
+        function exportDataJSON() {
+            const blob = new Blob([JSON.stringify({ portfolio, historyData, exportDate: new Date().toISOString() }, null, 2)], { type: 'application/json' });
+            const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+            a.download = `assetbase_backup_${new Date().toISOString().split('T')[0]}.json`;
+            a.click(); URL.revokeObjectURL(a.href); showToast("Backup heruntergeladen", "success");
+        }
+
+        function importDataJSON(event) {
+            const file = event.target.files[0]; if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if (data && Array.isArray(data.portfolio)) {
+                        portfolio = data.portfolio;
+                        if (Array.isArray(data.historyData)) historyData = data.historyData;
+                        saveToLocalStorage(); renderDashboard(); closeSettingsModal(); showToast("Portfolio importiert!", "success");
+                    }
+                } catch(err) { showToast("Fehler beim Backup-Lesen.", "error"); }
+            };
+            reader.readAsText(file);
+        }
+
+        function parseGermanNumber(value) {
+            const normalized = value.includes(',')
+                ? value.replace(/\./g, '').replace(',', '.')
+                : value.replace(/(\d)\.(?=\d{3}(?:\D|$))/g, '$1');
+            const parsed = Number(normalized);
+            return Number.isFinite(parsed) ? parsed : null;
+        }
+
+        function extractPdfLines(textContent) {
+            const items = textContent.items
+                .filter(item => item.str && item.str.trim())
+                .map(item => ({ text: item.str.trim(), x: item.transform[4], y: item.transform[5] }))
+                .sort((a, b) => b.y - a.y || a.x - b.x);
+            const lines = [];
+
+            items.forEach(item => {
+                let line = lines.find(candidate => Math.abs(candidate.y - item.y) < 3);
+                if (!line) {
+                    line = { y: item.y, items: [] };
+                    lines.push(line);
+                }
+                line.items.push(item);
+            });
+
+            return lines
+                .map(line => line.items.sort((a, b) => a.x - b.x).map(item => item.text).join(' ').replace(/\s+/g, ' ').trim())
+                .filter(Boolean);
+        }
+
+        function parsePdfPortfolioLines(lines) {
+            const positions = new Map();
+            const isinPattern = /\b[A-Z]{2}[A-Z0-9]{10}\b/g;
+            const wknLabelPattern = /\b(?:WKN|Wertpapierkennnummer)\s*:?\s*([A-Z0-9]{6})\b/i;
+            const wknPattern = /\b[A-Z0-9]{6}\b/g;
+            const quantityAfterLabelPattern = /\b(?:Stück|Anteile|Bestand|Menge|Anzahl|Depotbestand)\s*:?\s*(\d[\d.,]*)/i;
+            const quantityBeforeLabelPattern = /(\d[\d.,]*)\s*(?:Stück|Anteile|Bestand|Menge|Anzahl|Depotbestand)\b/i;
+            const entryPricePattern = /\b(?:Einstandskurs|Einstandspreis|Kaufkurs|Anschaffungskurs)\s*:?\s*(\d[\d.,]*)/i;
+
+            lines.forEach(line => {
+                const isinMatch = line.match(isinPattern);
+                const labelledWknMatch = line.match(wknLabelPattern);
+                const standaloneWknMatch = line.match(wknPattern)?.find(match => /\d/.test(match)) || null;
+                const identifier = isinMatch
+                    ? isinMatch[0]
+                    : (labelledWknMatch ? labelledWknMatch[1] : (standaloneWknMatch || ''));
+                const dataLine = identifier ? line.replace(identifier, ' ') : line;
+                const quantityAfterLabel = dataLine.match(quantityAfterLabelPattern);
+                const quantityBeforeLabel = dataLine.match(quantityBeforeLabelPattern);
+                const quantityMatch = [quantityAfterLabel, quantityBeforeLabel]
+                    .filter(Boolean)
+                    .sort((a, b) => a.index - b.index)[0];
+                const entryPriceMatch = line.match(entryPricePattern);
+
+                const cleanedName = line
+                    .replace(isinPattern, ' ')
+                    .replace(wknLabelPattern, ' ')
+                    .replace(identifier, ' ')
+                    .replace(/\b(?:ISIN|WKN|Wertpapierkennnummer|Stück|Anteile|Bestand|Menge|Anzahl|Depotbestand|Einstandskurs|Einstandspreis|Kaufkurs|Anschaffungskurs)(?=\s|:|$)\s*:?/gi, ' ')
+                    .replace(/\d[\d.,]*/g, ' ')
+                    .replace(/\b(?:EUR|Euro|€|USD)\b/gi, ' ')
+                    .replace(/[|;:]/g, ' ')
+                    .replace(/\s+/g, ' ')
+                    .trim();
+                const ignoredLine = /(?:^|\s)(?:depot|wertpapier|bezeichnung|bestand|stück|anteile|menge|anzahl|kurs|summe|gesamtwert|isin|wkn|einstand)(?=\s|$)/i.test(cleanedName);
+                if (!identifier) return;
+                if (!cleanedName || ignoredLine) return;
+
+                const name = cleanedName.replace(/^ST\s+/i, '');
+                const nameKey = name.toLocaleUpperCase('de-DE').replace(/[^A-Z0-9]/g, '');
+                const id = identifier;
+                const quantityCandidates = [...dataLine.matchAll(/\d[\d.,]*/g)]
+                    .map(candidate => candidate[0])
+                    .filter(candidate => candidate !== identifier);
+                const quantity = quantityMatch
+                    ? parseGermanNumber(quantityMatch[1] || quantityMatch[2])
+                    : (quantityCandidates.length ? parseGermanNumber(quantityCandidates[0]) : null);
+                const buyPrice = entryPriceMatch ? parseGermanNumber(entryPriceMatch[1]) : null;
+                const existing = positions.get(id);
+
+                if (!existing) {
+                    positions.set(id, {
+                        id,
+                        identifier: identifier || '',
+                        name,
+                        nameKey,
+                        quantity: quantity > 0 ? quantity : null,
+                        buyPrice: buyPrice > 0 ? buyPrice : null
+                    });
+                } else {
+                    const previousQuantity = existing.quantity || 0;
+                    if (quantity > 0) existing.quantity = previousQuantity + quantity;
+                    if (buyPrice > 0 && existing.buyPrice !== null && quantity > 0) {
+                        existing.buyPrice = ((existing.buyPrice * previousQuantity) + (buyPrice * quantity)) / existing.quantity;
+                    } else {
+                        existing.buyPrice = null;
+                    }
+                }
+            });
+
+            return [...positions.values()];
+        }
+
+        async function handlePortfolioPdf(event) {
+            const file = event.target.files && event.target.files[0];
+            event.target.value = '';
+            if (!file) return;
+            if (!window.pdfjsLib) {
+                showToast("PDF-Leser konnte nicht geladen werden. Bitte Internetverbindung prüfen und neu laden.", "error");
+                return;
+            }
+
+            try {
+                window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+                const document = await window.pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+                const lines = [];
+                for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber++) {
+                    const page = await document.getPage(pageNumber);
+                    lines.push(...extractPdfLines(await page.getTextContent()));
+                }
+
+                pendingPdfPositions = parsePdfPortfolioLines(lines);
+                if (!pendingPdfPositions.length) {
+                    showToast("Keine Positionen mit ISIN oder WKN erkannt. Prüfe, ob das PDF Text enthält und einen Depotauszug mit Wertpapierkennungen darstellt.", "error");
+                    return;
+                }
+                renderPdfImportPreview(file.name);
+            } catch (error) {
+                console.error("Broker-PDF konnte nicht gelesen werden:", error);
+                showToast("Broker-PDF konnte nicht gelesen werden. Bitte eine gültige, nicht passwortgeschützte PDF-Datei wählen.", "error");
+            }
+        }
+
+        function renderPdfImportPreview(fileName) {
+            document.getElementById('pdfImportSummary').innerText = `${fileName} · ${pendingPdfPositions.length} erkannte Position${pendingPdfPositions.length === 1 ? '' : 'en'}`;
+            document.getElementById('pdfImportRows').innerHTML = pendingPdfPositions.map((position, index) => `
+                <tr>
+                    <td class="p-3">
+                        <span class="block font-semibold text-white">${sanitize(position.name)}</span>
+                        <span class="text-[10px] text-gray-500">${sanitize(position.identifier)}</span>
+                    </td>
+                    <td class="p-3"><input data-pdf-quantity="${index}" type="number" min="0.000001" step="any" value="${position.quantity ?? ''}" class="w-32 bg-darkbg border border-cardborder rounded-lg px-2 py-1.5 text-white focus:outline-none focus:border-accent" aria-label="Anzahl ${sanitize(position.id)}"></td>
+                    <td class="p-3">
+                        <input data-pdf-quote-symbol="${index}" list="pdfQuoteCandidates-${index}" placeholder="Automatische Zuordnung ..." class="w-44 bg-darkbg border border-cardborder rounded-lg px-2 py-1.5 text-white focus:outline-none focus:border-accent" aria-label="Börsenticker ${sanitize(position.id)}">
+                        <datalist id="pdfQuoteCandidates-${index}"></datalist>
+                        <p data-pdf-quote-status="${index}" class="text-[10px] text-gray-500 mt-1">Suche Börsenticker ...</p>
+                    </td>
+                    <td class="p-3">
+                        <input data-pdf-buy-price="${index}" type="number" min="0" step="any" value="${position.buyPrice ?? ''}" placeholder="Aktuellen Kurs verwenden" class="w-44 bg-darkbg border border-cardborder rounded-lg px-2 py-1.5 text-white focus:outline-none focus:border-accent" aria-label="Einstiegskurs ${sanitize(position.id)}">
+                    </td>
+                </tr>
+            `).join('');
+            document.getElementById('pdfImportModal').classList.remove('hidden');
+            pendingPdfPositions.forEach((position, index) => populatePdfQuoteCandidates(position, index));
+        }
+
+        async function populatePdfQuoteCandidates(position, index) {
+            const input = document.querySelector(`[data-pdf-quote-symbol="${index}"]`);
+            const list = document.getElementById(`pdfQuoteCandidates-${index}`);
+            const status = document.querySelector(`[data-pdf-quote-status="${index}"]`);
+            const existing = portfolio.find(item => item.category === 'stocks' && (
+                item.id.toUpperCase() === position.id ||
+                item.name.toLocaleUpperCase('de-DE').replace(/[^A-Z0-9]/g, '') === position.nameKey
+            ));
+
+            if (existing?.quoteSymbol) input.value = existing.quoteSymbol;
+            else if (existing && !existing.identifier && !isStockIdentifier(existing.id)) input.value = existing.id;
+
+            try {
+                const { results, nameResults, preferredResults } = await searchPositionStockCandidates(position.name, position.identifier);
+                list.innerHTML = results.slice(0, 12).map(candidate =>
+                    `<option value="${sanitize(candidate.symbol)}" label="${sanitize(candidate.name)} — ${sanitize(candidate.exchange)}"></option>`
+                ).join('');
+                if (!input.value) input.value = chooseStockQuoteSymbol(position.name, results, nameResults, preferredResults);
+                status.innerText = results.length
+                    ? (input.value ? `Yahoo-Vorschlag: ${input.value}` : 'Kein passender Börsenticker gefunden.')
+                    : 'Keine automatische Yahoo-Zuordnung gefunden.';
+            } catch (error) {
+                console.error(`Ticker-Suche für "${position.name}" fehlgeschlagen:`, error);
+                status.innerText = 'Ticker-Suche nicht erreichbar. Börsenticker manuell eingeben.';
+            }
+        }
+
+        function closePdfImportModal() {
+            document.getElementById('pdfImportModal').classList.add('hidden');
+            document.getElementById('pdfImportRows').innerHTML = '';
+            pendingPdfPositions = [];
+        }
+
+        async function confirmPdfImport() {
+            const positions = [];
+            for (let index = 0; index < pendingPdfPositions.length; index++) {
+                const position = pendingPdfPositions[index];
+                const quantity = Number(document.querySelector(`[data-pdf-quantity="${index}"]`).value);
+                const buyPriceValue = document.querySelector(`[data-pdf-buy-price="${index}"]`).value.trim();
+                const buyPrice = buyPriceValue === '' ? null : Number(buyPriceValue);
+                let quoteSymbol = document.querySelector(`[data-pdf-quote-symbol="${index}"]`).value.trim();
+                if (!quoteSymbol) {
+                    quoteSymbol = await resolveStockQuoteSymbol(position.name, position.identifier);
+                    if (quoteSymbol) document.querySelector(`[data-pdf-quote-symbol="${index}"]`).value = quoteSymbol;
+                }
+                positions.push({ ...position, quantity, buyPrice, quoteSymbol });
+            }
+
+            if (positions.some(position => !Number.isFinite(position.quantity) || position.quantity <= 0)) {
+                showToast("Bitte gib für jede Position eine gültige Stückzahl größer als 0 ein.", "error");
+                return;
+            }
+            if (positions.some(position => !position.quoteSymbol)) {
+                showToast("Für mindestens eine Position wurde kein passender Yahoo-Börsenticker gefunden. Der Import wurde nicht durchgeführt.", "error");
+                return;
+            }
+            if (positions.some(position => position.buyPrice !== null && (!Number.isFinite(position.buyPrice) || position.buyPrice < 0))) {
+                showToast("Bitte prüfe die eingetragenen Einstiegskurse.", "error");
+                return;
+            }
+
+            const pricedPositions = [];
+            for (let index = 0; index < positions.length; index++) {
+                const position = positions[index];
+                const status = document.querySelector(`[data-pdf-quote-status="${index}"]`);
+                status.innerText = `Prüfe Kurs für ${position.quoteSymbol} ...`;
+                const quote = await fetchStockQuoteDataEUR(position.quoteSymbol);
+                if (quote.price <= 0) {
+                    status.innerText = `Kein Kurs für ${position.quoteSymbol}. Ticker oder Backend prüfen.`;
+                    status.className = 'text-[10px] text-rose-400 mt-1';
+                    showToast(`Für "${position.name}" wurde mit Ticker ${position.quoteSymbol} kein Livekurs gefunden. Es wurde nichts importiert.`, "error");
+                    return;
+                }
+                pricedPositions.push({ ...position, currentPrice: quote.price });
+            }
+
+            closePdfImportModal();
+            let imported = 0;
+            for (const position of pricedPositions) {
+                const existingIndex = portfolio.findIndex(item => item.category === 'stocks' && (
+                    item.id.toUpperCase() === position.id ||
+                    (position.nameKey && item.name.toLocaleUpperCase('de-DE').replace(/[^A-Z0-9]/g, '') === position.nameKey)
+                ));
+                const currentPrice = position.currentPrice;
+                const buyPrice = position.buyPrice ?? (currentPrice > 0 ? currentPrice : null);
+
+                if (existingIndex >= 0) {
+                    const existing = portfolio[existingIndex];
+                    existing.quantity = position.quantity;
+                    existing.buyPrice = buyPrice;
+                    if (currentPrice > 0) existing.currentPrice = currentPrice;
+                    existing.quoteSymbol = position.quoteSymbol;
+                } else {
+                    portfolio.push({
+                        id: position.id,
+                        name: position.name,
+                        ...(position.identifier ? { identifier: position.identifier } : {}),
+                        quoteSymbol: position.quoteSymbol,
+                        category: 'stocks',
+                        icon: '',
+                        quantity: position.quantity,
+                        unit: 'stk',
+                        buyPrice,
+                        currentPrice
+                    });
+                }
+                imported++;
+            }
+
+            saveToLocalStorage();
+            renderDashboard();
+            showToast(`${imported} Position${imported === 1 ? '' : 'en'} mit gültigen Livekursen übernommen.`, "success");
+        }
+
+        function resetPortfolioData() {
+            showConfirm("Portfolio zurücksetzen", "Wirklich alle Daten löschen?", () => {
+                portfolio = []; historyData = []; localStorage.removeItem('assetbase_portfolio'); localStorage.removeItem('assetbase_history');
+                renderDashboard(); closeSettingsModal(); showToast("Portfolio zurückgesetzt", "info");
+            });
+        }
+
+        // ==========================================
+        // ANALYTICS RENDERERS & TREEMAP LOGIC
+        // ==========================================
+        let activeHeatmapRange = 'MAX';
+
+        function setHistoryRange(range) {
+            activeTimeRange = range;
+            document.querySelectorAll('.time-btn').forEach(btn => btn.className = "time-btn px-3 py-1 text-xs font-semibold rounded-lg text-gray-400 hover:text-white transition-all");
+            document.getElementById(`timeBtn-${range}`).className = "time-btn px-3 py-1 text-xs font-semibold rounded-lg bg-accent text-white transition-all";
+            renderHistoryChart();
+        }
+
+        function setHeatmapRange(range) {
+            activeHeatmapRange = range;
+            document.querySelectorAll('.heatmap-time-btn').forEach(btn => btn.className = "heatmap-time-btn px-2.5 py-1 text-[11px] font-semibold rounded text-gray-400 hover:text-white transition-all");
+            document.getElementById(`hmBtn-${range}`).className = "heatmap-time-btn px-2.5 py-1 text-[11px] font-semibold rounded bg-accent text-white transition-all";
+            renderHeatmap();
+        }
+
+        function renderAnalytics() {
+            renderAllocationChart(); 
+            renderHistoryChart(); 
+            renderHeatmap();
+        }
+
+        function renderAllocationChart() {
+            const ctx = document.getElementById('allocationChart')?.getContext('2d'); if (!ctx) return;
+            const totals = { crypto: 0, pokemon: 0, metals: 0, stocks: 0, cash: 0 };
+            portfolio.forEach(item => totals[item.category] = (totals[item.category] || 0) + (item.quantity * item.currentPrice));
+
+            if (allocationChartInstance) allocationChartInstance.destroy();
+            allocationChartInstance = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Krypto', 'Pokémon', 'Edelmetalle', 'Aktien/ETFs', 'Cash'],
+                    datasets: [{ 
+                        data: [totals.crypto, totals.pokemon, totals.metals, totals.stocks, totals.cash], 
+                        backgroundColor: ['#8B5CF6', '#EF4444', '#F59E0B', '#10B981', '#06B6D4'], 
+                        borderWidth: 0,
+                        hoverOffset: 4
+                    }]
+                },
+                options: { 
+                    responsive: true, maintainAspectRatio: false, cutout: '75%',
+                    plugins: { legend: { position: 'bottom', labels: { color: '#9CA3AF', font: { size: 12 }, padding: 20 } } } 
+                }
+            });
+        }
+
+        function renderHistoryChart() {
+            const canvas = document.getElementById('historyChart');
+            const ctx = canvas?.getContext('2d'); if (!ctx) return;
+            let filtered = [...historyData];
+            
+            if (filtered.length === 0) {
+                const today = new Date().toISOString().split('T')[0];
+                const invested = portfolio.reduce((acc, item) => acc + (item.category !== 'cash' && Number.isFinite(item.buyPrice) ? item.quantity * item.buyPrice : 0), 0);
+                const value = portfolio.reduce((acc, item) => acc + (item.quantity * item.currentPrice), 0);
+                filtered = [{ date: today, invested, value }];
+            }
+
+            const now = new Date();
+            if (activeTimeRange === '1M') {
+                const cutoff = new Date(now.getTime() - (30 * 24 * 3600 * 1000)).toISOString().split('T')[0];
+                filtered = filtered.filter(h => h.date >= cutoff);
+            } else if (activeTimeRange === 'YTD') {
+                filtered = filtered.filter(h => h.date >= `${now.getFullYear()}-01-01`);
+            } else if (activeTimeRange === '1Y') {
+                const cutoff = new Date(now.getTime() - (365 * 24 * 3600 * 1000)).toISOString().split('T')[0];
+                filtered = filtered.filter(h => h.date >= cutoff);
+            }
+
+            let gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            gradient.addColorStop(0, 'rgba(59, 130, 246, 0.4)');
+            gradient.addColorStop(1, 'rgba(59, 130, 246, 0.0)');
+
+            if (historyChartInstance) historyChartInstance.destroy();
+            historyChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: filtered.map(h => h.date),
+                    datasets: [
+                        { 
+                            label: 'Marktwert (€)', 
+                            data: filtered.map(h => h.value), 
+                            borderColor: '#3B82F6', 
+                            backgroundColor: gradient, 
+                            fill: true, 
+                            tension: 0.1, 
+                            pointRadius: 0,
+                            pointHitRadius: 10,
+                            borderWidth: 2
+                        },
+                        { 
+                            label: 'Investiert (bekannte Einstiegskurse) (€)', 
+                            data: filtered.map(h => h.invested), 
+                            borderColor: '#6B7280', 
+                            borderDash: [5, 5], 
+                            fill: false, 
+                            tension: 0.1,
+                            pointRadius: 0,
+                            borderWidth: 1.5
+                        }
+                    ]
+                },
+                options: { 
+                    responsive: true, maintainAspectRatio: false, 
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: { 
+                        legend: { labels: { color: '#9CA3AF', font: { size: 12 }, usePointStyle: true, padding: 20 } },
+                        tooltip: { backgroundColor: '#151C28', titleColor: '#fff', bodyColor: '#ccc', borderColor: '#222D3F', borderWidth: 1, padding: 10 }
+                    },
+                    scales: { 
+                        x: { display: false }, 
+                        y: { 
+                            ticks: { 
+                                color: '#6B7280', font: { size: 11 },
+                                callback: function(value) { return value >= 1000 ? (value/1000).toFixed(0) + 'k €' : value + ' €'; }
+                            }, 
+                            grid: { color: '#1F2937', borderDash: [4, 4] },
+                            border: { display: false }
+                        } 
+                    } 
+                }
+            });
+        }
+
+        // Treemap Algorithmus (Slice and Dice)
+        function sliceAndDice(items, x, y, width, height, isHorizontal) {
+            if (items.length === 0) return [];
+            if (items.length === 1) return [{ ...items[0], x, y, w: width, h: height }];
+
+            let total = items.reduce((sum, item) => sum + item.value, 0);
+            let halfTotal = 0;
+            let splitIndex = 1;
+
+            for (let i = 0; i < items.length; i++) {
+                halfTotal += items[i].value;
+                if (halfTotal >= total / 2) {
+                    splitIndex = i + 1;
+                    break;
+                }
+            }
+            if (splitIndex >= items.length) splitIndex = items.length - 1;
+
+            let firstHalf = items.slice(0, splitIndex);
+            let secondHalf = items.slice(splitIndex);
+            let firstRatio = firstHalf.reduce((s, i) => s + i.value, 0) / total;
+
+            if (isHorizontal) {
+                let w1 = width * firstRatio;
+                return [
+                    ...sliceAndDice(firstHalf, x, y, w1, height, false),
+                    ...sliceAndDice(secondHalf, x + w1, y, width - w1, height, false)
+                ];
+            } else {
+                let h1 = height * firstRatio;
+                return [
+                    ...sliceAndDice(firstHalf, x, y, width, h1, true),
+                    ...sliceAndDice(secondHalf, x, y + h1, width, height - h1, true)
+                ];
+            }
+        }
+
+        function getHeatmapColor(pct, category) {
+            if (category === 'cash') return '#1E293B'; // Edles, tiefes Blau-Grau für Cash
+            if (pct <= -10) return '#7F1D1D'; // Extrem tiefer Verlust (Red-900)
+            if (pct <= -3)  return '#DC2626'; // Harter Verlust (Red-600)
+            if (pct < 0)    return '#F87171'; // Leichter Verlust (Red-400)
+            if (pct === 0)  return '#4B5563'; // Null auf Null (Gray-600)
+            if (pct < 3)    return '#4ADE80'; // Leichter Gewinn (Green-400)
+            if (pct < 10)   return '#16A34A'; // Solider Gewinn (Green-600)
+            return '#14532D';                 // Starker Gewinn (Green-900)
+        }
+
+        function renderHeatmap() {
+            const container = document.getElementById('heatmapContainer'); if (!container) return;
+            
+            let heatmapData = portfolio
+                .map(item => {
+                    const value = item.quantity * item.currentPrice;
+                    const hasBuyPrice = Number.isFinite(item.buyPrice) && item.buyPrice > 0;
+                    let perf = 0;
+                    let label = "";
+                    
+                    if (activeHeatmapRange === 'DAILY') {
+                        perf = item.change24h ?? 0;
+                        label = "Daily (24h)";
+                    } else {
+                        perf = hasBuyPrice ? ((item.currentPrice - item.buyPrice) / item.buyPrice) * 100 : 0;
+                        label = hasBuyPrice ? "Max" : "Einstieg unbekannt";
+                    }
+                    
+                    const shortName = item.name.replace(/\s*\([^)]*\)$/, '').trim();
+                    return { name: shortName, fullName: item.name, value: value, pct: perf, category: item.category, label: label, hasBuyPrice };
+                })
+                .filter(item => item.value > 0)
+                .sort((a, b) => b.value - a.value);
+
+            if (heatmapData.length === 0) { 
+                container.innerHTML = '<div class="absolute inset-0 flex items-center justify-center text-sm text-gray-500 italic">Keine Positionen mit Wert vorhanden.</div>'; 
+                return; 
+            }
+
+            const layout = sliceAndDice(heatmapData, 0, 0, 100, 100, true);
+
+            container.innerHTML = layout.map(item => {
+                const bgColor = getHeatmapColor(item.pct, item.category);
+                const isCash = item.category === 'cash';
+                const fontSize = item.w < 10 || item.h < 15 ? '0.65rem' : '0.85rem';
+                const showPct = item.w > 12 && item.h > 15 && !isCash && (activeHeatmapRange === 'DAILY' || item.hasBuyPrice); // Keine Rendite bei unbekanntem Einstieg
+
+                return `
+                    <div title="${sanitize(item.fullName)}\nWert: ${formatEUR(item.value)}${!isCash ? `\n${item.label === 'Einstieg unbekannt' ? item.label : `${item.label}: ${item.pct >= 0 ? '+' : ''}${item.pct.toFixed(2)}%`}` : ''}" 
+                         style="position: absolute; left: ${item.x}%; top: ${item.y}%; width: ${item.w}%; height: ${item.h}%; background-color: ${bgColor};" 
+                         class="border border-cardbg p-1 flex flex-col justify-center items-center overflow-hidden transition-all duration-200 hover:brightness-125 hover:z-10 hover:shadow-2xl cursor-pointer">
+                        <span class="font-bold text-white text-center truncate w-full tracking-wide drop-shadow-md" style="font-size: ${fontSize};">${sanitize(item.name)}</span>
+                        ${showPct ? `<span class="font-medium text-white/90 text-center mt-0.5 drop-shadow-sm" style="font-size: ${fontSize};">${item.pct >= 0 ? '+' : ''}${item.pct.toFixed(2)}%</span>` : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+    </script>
+</body>
+</html>
